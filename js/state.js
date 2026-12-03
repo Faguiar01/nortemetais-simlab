@@ -1,18 +1,21 @@
 window.SimLab = window.SimLab || {};
 
 (function () {
-  const STORAGE_KEY = "nortemetais_simlab_gta_v1";
+  const STORAGE_KEY = "nortemetais_simlab_gta_v2";
 
   const defaultState = () => ({
     squadName: "Squad Alpha",
     operatorName: "OP-01 • Aprendiz SENAI",
     uniformColor: "#1e3a5f",
     helmetColor: "#f8fafc",
+    skinTone: "#d8a47f",
+    hairStyle: "short", // 'short' | 'bun' | 'fade' | 'curly'
+    vestStyle: "auto", // 'auto' | 'yellow' | 'orange' | 'none'
     fieldNotes: "",
     activeEncounterIdx: 0,
     unlockedUpTo: 0,
     completedEncounters: {},
-    activeSector: null, // null = pátio externo | 'portaria' | 'prensa01' | 'almoxarifado' | 'kaizen'
+    activeSector: null,
     activeTool: "prancheta",
     equippedEpis: {
       capacete: false,
@@ -45,9 +48,9 @@ window.SimLab = window.SimLab || {};
     },
     player: {
       x: 0.34,
-      y: 0.56,
+      y: 0.62,
       targetX: 0.34,
-      targetY: 0.56,
+      targetY: 0.62,
       angle: 0,
       walkCycle: 0
     }
@@ -80,7 +83,6 @@ window.SimLab = window.SimLab || {};
     }
   }
 
-  /* Carregador resiliente de imagens em assets/ (.png, .jpg, .jpeg, .webp) */
   const images = {};
   function preloadAssets(onUpdate) {
     const exts = ["png", "jpg", "jpeg", "webp"];

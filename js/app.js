@@ -3,6 +3,53 @@ window.SimLab = window.SimLab || {};
 (function () {
   let toastTimer = null;
 
+  /* Injeta automaticamente opções extras de customização do Avatar no modal de Operador */
+  function ensureAvatarCustomFields() {
+    const uniformSel = document.getElementById("inpUniformColor");
+    if (!uniformSel || document.getElementById("inpSkinTone")) return;
+    const grid = uniformSel.closest(".form-grid");
+    if (!grid) return;
+
+    const skinDiv = document.createElement("div");
+    skinDiv.className = "form-group";
+    skinDiv.innerHTML = `
+      <label for="inpSkinTone">Tom de Pele do Operador</label>
+      <select id="inpSkinTone">
+        <option value="#f1c7a6">Claro</option>
+        <option value="#d8a47f">Pardo / Médio</option>
+        <option value="#a46c47">Moreno</option>
+        <option value="#633c24">Retinto / Escuro</option>
+      </select>
+    `;
+
+    const hairDiv = document.createElement("div");
+    hairDiv.className = "form-group";
+    hairDiv.innerHTML = `
+      <label for="inpHairStyle">Estilo de Cabelo</label>
+      <select id="inpHairStyle">
+        <option value="short">Curto Clássico</option>
+        <option value="bun">Cabelo Preso / Coque (NR-12)</option>
+        <option value="fade">Corte Baixo / Fade</option>
+      </select>
+    `;
+
+    const vestDiv = document.createElement("div");
+    vestDiv.className = "form-group";
+    vestDiv.innerHTML = `
+      <label for="inpVestStyle">Colete Refletivo de Segurança</label>
+      <select id="inpVestStyle">
+        <option value="auto">Automático (Ativa com EPIs NR-6)</option>
+        <option value="yellow">Verde-Limão Alta Visibilidade</option>
+        <option value="orange">Laranja Brigada / Logística</option>
+        <option value="none">Somente Jaleco Industrial</option>
+      </select>
+    `;
+
+    grid.appendChild(skinDiv);
+    grid.appendChild(hairDiv);
+    grid.appendChild(vestDiv);
+  }
+
   function populateEncounters() {
     const sel = document.getElementById("encounterSelect");
     if (!sel) return;
@@ -25,13 +72,11 @@ window.SimLab = window.SimLab || {};
     const state = window.SimLab.State.get();
     populateEncounters();
 
-    /* Identificação do operador */
     const opEl = document.getElementById("hudOperatorName");
     if (opEl) {
       opEl.textContent = `${state.operatorName} • ${state.squadName}`;
     }
 
-    /* Setor ativo na telemetria */
     const secLabel = document.getElementById("hudSectorLabel");
     if (secLabel) {
       if (state.activeSector && window.SimLab.DATA.sectors[state.activeSector]) {
@@ -41,7 +86,6 @@ window.SimLab = window.SimLab || {};
       }
     }
 
-    /* Barras de KPI (OEE, SST, Fluxo) */
     document.getElementById("valOee").textContent = `${state.kpis.oee}%`;
     document.getElementById("barOee").style.width = `${state.kpis.oee}%`;
 
@@ -51,14 +95,12 @@ window.SimLab = window.SimLab || {};
     document.getElementById("valFluxo").textContent = `${state.kpis.fluxo}%`;
     document.getElementById("barFluxo").style.width = `${state.kpis.fluxo}%`;
 
-    /* Contador EPIs NR-6 */
     const epiCount = window.SimLab.State.getEpiCount();
     const epiStrip = document.getElementById("hudEpiStrip");
     if (epiStrip) {
       epiStrip.innerHTML = `<span>EPIs NR-6 EQUIPADOS</span><strong>${epiCount}/5</strong>`;
     }
 
-    /* Missão ativa e alvo do GPS */
     const enc = window.SimLab.DATA.encounters[state.activeEncounterIdx];
     if (enc) {
       document.getElementById("hudMissionText").textContent = enc.objective;
@@ -134,11 +176,15 @@ window.SimLab = window.SimLab || {};
   }
 
   function openClipboard() {
+    ensureAvatarCustomFields();
     const state = window.SimLab.State.get();
     document.getElementById("inpSquadName").value = state.squadName || "";
     document.getElementById("inpOperatorName").value = state.operatorName || "";
     document.getElementById("inpUniformColor").value = state.uniformColor || "#1e3a5f";
     document.getElementById("inpHelmetColor").value = state.helmetColor || "#f8fafc";
+    document.getElementById("inpSkinTone").value = state.skinTone || "#d8a47f";
+    document.getElementById("inpHairStyle").value = state.hairStyle || "short";
+    document.getElementById("inpVestStyle").value = state.vestStyle || "auto";
     document.getElementById("inpFieldNotes").value = state.fieldNotes || "";
 
     const doneCount = Object.keys(state.completedEncounters).length;
@@ -235,6 +281,12 @@ window.SimLab = window.SimLab || {};
       state.operatorName = document.getElementById("inpOperatorName").value.trim() || "OP-01";
       state.uniformColor = document.getElementById("inpUniformColor").value;
       state.helmetColor = document.getElementById("inpHelmetColor").value;
+      const skinEl = document.getElementById("inpSkinTone");
+      const hairEl = document.getElementById("inpHairStyle");
+      const vestEl = document.getElementById("inpVestStyle");
+      if (skinEl) state.skinTone = skinEl.value;
+      if (hairEl) state.hairStyle = hairEl.value;
+      if (vestEl) state.vestStyle = vestEl.value;
       state.fieldNotes = document.getElementById("inpFieldNotes").value;
       window.SimLab.State.save();
       closeClipboard();
@@ -286,15 +338,13 @@ window.SimLab = window.SimLab || {};
     });
 
     document.getElementById("btnExitSector").addEventListener("click", () => {
-      window.SimLab.Labs.closeSector();
+      window.SimLab.ParkEngine.exitSector();
     });
 
     document.getElementById("actionPrompt").addEventListener("click", () => {
-      const near = window.SimLab.ParkEngine.getNearestSector();
-      if (near) window.SimLab.Labs.openSector(near);
+      window.SimLab.ParkEngine.triggerPrimaryAction();
     });
 
-    /* Atalhos de Teclado Táticos ([E], [TAB], [P], [ESC]) */
     window.addEventListener("keydown", (e) => {
       if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
 
@@ -320,25 +370,22 @@ window.SimLab = window.SimLab || {};
         closeTeacher();
         const state = window.SimLab.State.get();
         if (state.activeSector) {
-          window.SimLab.Labs.closeSector();
+          window.SimLab.ParkEngine.exitSector();
         }
         return;
       }
 
       if (e.key.toLowerCase() === "e" || e.key === "Enter") {
-        const state = window.SimLab.State.get();
-        if (!state.activeSector) {
-          const near = window.SimLab.ParkEngine.getNearestSector();
-          if (near) {
-            e.preventDefault();
-            window.SimLab.Labs.openSector(near);
-          }
+        if (window.SimLab.ParkEngine.hasActionAvailable()) {
+          e.preventDefault();
+          window.SimLab.ParkEngine.triggerPrimaryAction();
         }
       }
     });
   }
 
   document.addEventListener("DOMContentLoaded", () => {
+    ensureAvatarCustomFields();
     window.SimLab.State.preloadAssets(() => {
       refreshHud();
     });

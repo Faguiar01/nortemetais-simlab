@@ -18,7 +18,7 @@ window.SimLab.DATA = {
     { id: "pareto_kit", icon: "📈", name: "Coletor OEE / Pareto", norm: "Análise de Paradas" }
   ],
 
-  /* Coordenadas calibradas sobre as portas reais de assets/patio.png */
+  /* Coordenadas das portas no Pátio + área caminhável e porta de saída de cada interior */
   sectors: {
     portaria: {
       id: "portaria",
@@ -27,7 +27,10 @@ window.SimLab.DATA = {
       x: 0.25,
       y: 0.66,
       color: "#22d3ee",
-      prompt: "Entrar na Portaria SST (Equipar EPIs)"
+      prompt: "Entrar pela porta da Portaria SST",
+      interiorSpawn: { x: 0.34, y: 0.74 },
+      interiorExit: { x: 0.24, y: 0.78 },
+      walkBounds: { minX: 0.18, maxX: 0.82, minY: 0.46, maxY: 0.85 }
     },
     prensa01: {
       id: "prensa01",
@@ -36,7 +39,10 @@ window.SimLab.DATA = {
       x: 0.49,
       y: 0.32,
       color: "#f59e0b",
-      prompt: "Entrar na Linha A — Prensa 01"
+      prompt: "Entrar no Galpão — Prensa 01",
+      interiorSpawn: { x: 0.28, y: 0.74 },
+      interiorExit: { x: 0.18, y: 0.78 },
+      walkBounds: { minX: 0.14, maxX: 0.84, minY: 0.44, maxY: 0.86 }
     },
     almoxarifado: {
       id: "almoxarifado",
@@ -45,7 +51,10 @@ window.SimLab.DATA = {
       x: 0.25,
       y: 0.36,
       color: "#38bdf8",
-      prompt: "Entrar no Almoxarifado (Auditoria 5S)"
+      prompt: "Entrar no Almoxarifado Central",
+      interiorSpawn: { x: 0.28, y: 0.74 },
+      interiorExit: { x: 0.18, y: 0.78 },
+      walkBounds: { minX: 0.14, maxX: 0.84, minY: 0.44, maxY: 0.86 }
     },
     kaizen: {
       id: "kaizen",
@@ -54,7 +63,10 @@ window.SimLab.DATA = {
       x: 0.78,
       y: 0.44,
       color: "#10b981",
-      prompt: "Entrar na Sala Kaizen"
+      prompt: "Entrar pela porta da Sala Kaizen",
+      interiorSpawn: { x: 0.28, y: 0.74 },
+      interiorExit: { x: 0.18, y: 0.78 },
+      walkBounds: { minX: 0.14, maxX: 0.84, minY: 0.46, maxY: 0.86 }
     }
   },
 
@@ -70,14 +82,14 @@ window.SimLab.DATA = {
       id: "enc02",
       title: "Encontro 02 — Proteção de Máquinas NR-12 (Prensa 01)",
       targetSector: "prensa01",
-      objective: "Siga o GPS até o galpão da Linha A — Prensa 01, pressione [E] e valide a cortina de luz, comando bimanual e vazamento.",
+      objective: "Siga o GPS até a Linha A — Prensa 01, entre no galpão [E] e valide a cortina de luz, bimanual e contenção.",
       kpiBonus: { oee: 8, sst: 22, fluxo: 5 }
     },
     {
       id: "enc03",
       title: "Encontro 03 — Organização 5S no Almoxarifado",
       targetSector: "almoxarifado",
-      objective: "Acesse o Almoxarifado Central [E] (área de contêineres/paletes) e execute os 5 sensos (5S).",
+      objective: "Acesse o Almoxarifado Central [E] e caminhe pelos pontos para aplicar os 5 sensos (5S).",
       kpiBonus: { oee: 9, sst: 8, fluxo: 26 }
     },
     {
