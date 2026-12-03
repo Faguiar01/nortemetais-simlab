@@ -3,11 +3,9 @@ window.SimLab = window.SimLab || {};
 (function () {
   let toastTimer = null;
 
-  /* Adiciona mini-retrato do Avatar no HUD superior esquerdo */
   function ensureHudPortrait() {
     const brandCard = document.querySelector(".brand-card");
     if (!brandCard || document.getElementById("hudPortraitCanvas")) return;
-
     const c = document.createElement("canvas");
     c.id = "hudPortraitCanvas";
     c.width = 96;
@@ -19,11 +17,9 @@ window.SimLab = window.SimLab || {};
     brandCard.insertBefore(c, brandCard.firstChild);
   }
 
-  /* Monta o Estúdio de Criação de Avatar + Prancheta dentro do modal */
   function ensureAvatarStudioUI() {
     const modalBody = document.querySelector("#clipboardModal .modal-body");
     if (!modalBody || document.getElementById("avatarStudioCard")) return;
-
     const oldGrid = modalBody.querySelector(".form-grid");
     if (oldGrid) oldGrid.remove();
 
@@ -34,100 +30,64 @@ window.SimLab = window.SimLab || {};
 
     studio.innerHTML = `
       <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
-        <canvas id="studioPortraitCanvas" width="240" height="280" style="width:176px;height:205px;border-radius:6px;border:2px solid #22d3ee;box-shadow:0 8px 24px rgba(0,0,0,0.55);"></canvas>
+        <canvas id="studioPortraitCanvas" width="240" height="280" style="width:176px;height:205px;border-radius:6px;border:2px solid #22d3ee;"></canvas>
         <button type="button" id="btnRandomAvatar" class="hud-btn" style="width:100%;">🎲 Aleatório</button>
       </div>
       <div class="form-grid" style="align-content:start;">
-        <div class="form-group">
-          <label for="inpSquadName">Nome da Squad / Equipe</label>
-          <input id="inpSquadName" type="text" placeholder="Ex.: Squad Alpha - Turno A" />
+        <div class="form-group"><label for="inpSquadName">Squad / Equipe</label><input id="inpSquadName" type="text" /></div>
+        <div class="form-group"><label for="inpOperatorName">Operador / Matrícula</label><input id="inpOperatorName" type="text" /></div>
+        <div class="form-group"><label for="inpAvGender">Sexo / Biotipo</label>
+          <select id="inpAvGender"><option value="female">Feminino</option><option value="male">Masculino</option></select>
         </div>
-        <div class="form-group">
-          <label for="inpOperatorName">Nome / Matrícula</label>
-          <input id="inpOperatorName" type="text" placeholder="Ex.: Ana C. (SENAI-04)" />
-        </div>
-        <div class="form-group">
-          <label for="inpAvGender">Sexo / Biotipo</label>
-          <select id="inpAvGender">
-            <option value="female">Feminino</option>
-            <option value="male">Masculino</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label for="inpAvSkin">Tom de Pele</label>
+        <div class="form-group"><label for="inpAvSkin">Tom de Pele</label>
           <select id="inpAvSkin">
-            <option value="#f3c6a5">Claro</option>
-            <option value="#dca37c">Médio / Pardo</option>
-            <option value="#b97a52">Moreno</option>
-            <option value="#8d5534">Retinto Médio</option>
-            <option value="#5c351e">Retinto Escuro</option>
+            <option value="#f3c6a5">Claro</option><option value="#dca37c">Médio / Pardo</option>
+            <option value="#b97a52">Moreno</option><option value="#8d5534">Retinto Médio</option><option value="#5c351e">Retinto Escuro</option>
           </select>
         </div>
-        <div class="form-group">
-          <label for="inpAvHairStyle">Estilo de Cabelo</label>
+        <div class="form-group"><label for="inpAvHairStyle">Cabelo</label>
           <select id="inpAvHairStyle">
-            <option value="wavy">Longo Ondulado</option>
-            <option value="bun">Coque Preso (NR-12)</option>
-            <option value="short">Curto Clássico</option>
-            <option value="curly">Cacheado Volumoso</option>
-            <option value="fade">Corte Baixo / Fade</option>
+            <option value="wavy">Longo Ondulado</option><option value="bun">Coque Preso</option>
+            <option value="short">Curto Clássico</option><option value="curly">Cacheado</option>
           </select>
         </div>
-        <div class="form-group">
-          <label for="inpAvHairColor">Cor do Cabelo</label>
+        <div class="form-group"><label for="inpAvHairColor">Cor do Cabelo</label>
           <select id="inpAvHairColor">
-            <option value="#1b1918">Preto Natural</option>
-            <option value="#4a2e1b">Castanho Escuro</option>
-            <option value="#b78738">Loiro Dourado</option>
-            <option value="#8f341e">Ruivo Acobreado</option>
-            <option value="#64748b">Grisalho</option>
+            <option value="#1b1918">Preto</option><option value="#4a2e1b">Castanho</option>
+            <option value="#b78738">Loiro</option><option value="#8f341e">Ruivo</option>
           </select>
         </div>
-        <div class="form-group">
-          <label for="inpAvOutfit">Vestimenta / Uniforme</label>
+        <div class="form-group"><label for="inpAvOutfit">Vestimenta</label>
           <select id="inpAvOutfit">
-            <option value="harness">Camiseta + Suspensório Técnico</option>
-            <option value="coat">Jaleco Industrial</option>
-            <option value="polo">Camisa Polo Operacional</option>
-            <option value="overall">Macacão de Oficina</option>
+            <option value="harness">Camiseta + Suspensório Técnico</option><option value="coat">Jaleco Industrial</option>
+            <option value="polo">Camisa Polo</option><option value="overall">Macacão</option>
           </select>
         </div>
-        <div class="form-group">
-          <label for="inpAvUniformColor">Cor da Roupa</label>
+        <div class="form-group"><label for="inpAvUniformColor">Cor da Roupa</label>
           <select id="inpAvUniformColor">
-            <option value="#94a3b8">Cinza Técnico</option>
-            <option value="#1e3a5f">Azul Marinho SENAI</option>
-            <option value="#374151">Grafite Manutenção</option>
-            <option value="#14532d">Verde Qualidade / SST</option>
-            <option value="#7c2d12">Terracota Fundição</option>
+            <option value="#94a3b8">Cinza Técnico</option><option value="#1e3a5f">Azul SENAI</option>
+            <option value="#374151">Grafite</option><option value="#14532d">Verde SST</option>
           </select>
         </div>
-        <div class="form-group">
-          <label for="inpAvHelmetColor">Capacete (Função)</label>
+        <div class="form-group"><label for="inpAvHelmetColor">Cor do Capacete</label>
           <select id="inpAvHelmetColor">
-            <option value="#f97316">Laranja — Produção / Logística</option>
-            <option value="#f8fafc">Branco — Engenharia / Liderança</option>
-            <option value="#eab308">Amarelo — Operação</option>
-            <option value="#38bdf8">Azul — Manutenção</option>
-            <option value="#22c55e">Verde — Segurança / SST</option>
+            <option value="#f97316">Laranja Produção</option><option value="#f8fafc">Branco Engenharia</option>
+            <option value="#eab308">Amarelo Operação</option><option value="#22c55e">Verde SST</option>
           </select>
         </div>
-        <div class="form-group">
-          <label>Acessórios</label>
+        <div class="form-group"><label>Acessórios</label>
           <div style="display:flex;flex-wrap:wrap;gap:8px;padding-top:4px;font-size:12px;">
-            <label style="display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="chkAvWatch" /> Relógio</label>
-            <label style="display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="chkAvBelt" /> Cinto Ferram.</label>
-            <label style="display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="chkAvBadge" /> Crachá</label>
-            <label style="display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="chkAvVest" /> Colete</label>
+            <label><input type="checkbox" id="chkAvWatch" /> Relógio</label>
+            <label><input type="checkbox" id="chkAvBelt" /> Cinto</label>
+            <label><input type="checkbox" id="chkAvBadge" /> Crachá</label>
+            <label><input type="checkbox" id="chkAvVest" /> Colete</label>
           </div>
         </div>
-      </div>
-    `;
+      </div>`;
 
     modalBody.insertBefore(studio, modalBody.firstChild);
 
-    /* Pré-visualização ao vivo a cada mudança */
-    const syncPreviewFromInputs = () => {
+    const sync = () => {
       const st = window.SimLab.State.get();
       st.avatar.gender = document.getElementById("inpAvGender").value;
       st.avatar.skinTone = document.getElementById("inpAvSkin").value;
@@ -145,32 +105,21 @@ window.SimLab = window.SimLab || {};
     };
 
     [
-      "inpAvGender",
-      "inpAvSkin",
-      "inpAvHairStyle",
-      "inpAvHairColor",
-      "inpAvOutfit",
-      "inpAvUniformColor",
-      "inpAvHelmetColor",
-      "chkAvWatch",
-      "chkAvBelt",
-      "chkAvBadge",
-      "chkAvVest"
+      "inpAvGender", "inpAvSkin", "inpAvHairStyle", "inpAvHairColor",
+      "inpAvOutfit", "inpAvUniformColor", "inpAvHelmetColor",
+      "chkAvWatch", "chkAvBelt", "chkAvBadge", "chkAvVest"
     ].forEach((id) => {
       const el = document.getElementById(id);
-      if (el) el.addEventListener("change", syncPreviewFromInputs);
+      if (el) el.addEventListener("change", sync);
     });
 
     document.getElementById("btnRandomAvatar").addEventListener("click", () => {
-      const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+      const pick = (a) => a[Math.floor(Math.random() * a.length)];
       document.getElementById("inpAvGender").value = pick(["female", "male"]);
       document.getElementById("inpAvSkin").value = pick(["#f3c6a5", "#dca37c", "#b97a52", "#8d5534", "#5c351e"]);
-      document.getElementById("inpAvHairStyle").value = pick(["wavy", "bun", "short", "curly", "fade"]);
-      document.getElementById("inpAvHairColor").value = pick(["#1b1918", "#4a2e1b", "#b78738", "#8f341e"]);
-      document.getElementById("inpAvOutfit").value = pick(["harness", "coat", "polo", "overall"]);
-      document.getElementById("inpAvUniformColor").value = pick(["#94a3b8", "#1e3a5f", "#374151", "#14532d", "#7c2d12"]);
-      document.getElementById("inpAvHelmetColor").value = pick(["#f97316", "#f8fafc", "#eab308", "#38bdf8", "#22c55e"]);
-      syncPreviewFromInputs();
+      document.getElementById("inpAvHairStyle").value = pick(["wavy", "bun", "short", "curly"]);
+      document.getElementById("inpAvUniformColor").value = pick(["#94a3b8", "#1e3a5f", "#374151", "#14532d"]);
+      sync();
     });
   }
 
@@ -183,16 +132,16 @@ window.SimLab = window.SimLab || {};
 
   function populateEncounters() {
     const sel = document.getElementById("encounterSelect");
-    if (!sel) return;
+    const sc = window.SimLab.scenario;
+    if (!sel || !sc) return;
     const state = window.SimLab.State.get();
     sel.innerHTML = "";
 
-    window.SimLab.DATA.encounters.forEach((enc, idx) => {
+    sc.stages.forEach((stg, idx) => {
       const opt = document.createElement("option");
       opt.value = String(idx);
-      const done = Boolean(state.completedEncounters[enc.id]);
       const locked = idx > state.unlockedUpTo;
-      opt.textContent = `${done ? "✅ " : locked ? "🔒 " : "▶ "}${enc.title}`;
+      opt.textContent = `${locked ? "🔒 " : "▶ "}${stg.title}`;
       opt.disabled = locked;
       if (idx === state.activeEncounterIdx) opt.selected = true;
       sel.appendChild(opt);
@@ -202,42 +151,46 @@ window.SimLab = window.SimLab || {};
   function refreshHud() {
     ensureHudPortrait();
     const state = window.SimLab.State.get();
+    const sc = window.SimLab.scenario;
+    const sim = window.SimLab.Engine.S();
+    const kpis = window.SimLab.Engine.computeKpis();
     populateEncounters();
     refreshPortraits();
 
     const opEl = document.getElementById("hudOperatorName");
-    if (opEl) {
-      opEl.textContent = `${state.operatorName} • ${state.squadName}`;
-    }
+    if (opEl) opEl.textContent = `${state.operatorName} • ${state.squadName}`;
 
     const secLabel = document.getElementById("hudSectorLabel");
     if (secLabel) {
-      if (state.activeSector && window.SimLab.DATA.sectors[state.activeSector]) {
-        secLabel.textContent = window.SimLab.DATA.sectors[state.activeSector].name.toUpperCase();
-      } else {
-        secLabel.textContent = "PÁTIO EXTERNO";
-      }
+      secLabel.textContent =
+        state.activeSector && sc.sectors[state.activeSector]
+          ? sc.sectors[state.activeSector].name.toUpperCase()
+          : "PÁTIO EXTERNO";
     }
 
-    document.getElementById("valOee").textContent = `${state.kpis.oee}%`;
-    document.getElementById("barOee").style.width = `${state.kpis.oee}%`;
+    document.getElementById("valOee").textContent = `${kpis.oee}%`;
+    document.getElementById("barOee").style.width = `${kpis.oee}%`;
 
-    document.getElementById("valSst").textContent = `${state.kpis.sst}%`;
-    document.getElementById("barSst").style.width = `${state.kpis.sst}%`;
+    document.getElementById("valSst").textContent = `${kpis.sst}%`;
+    document.getElementById("barSst").style.width = `${kpis.sst}%`;
 
-    document.getElementById("valFluxo").textContent = `${state.kpis.fluxo}%`;
-    document.getElementById("barFluxo").style.width = `${state.kpis.fluxo}%`;
+    document.getElementById("valFluxo").textContent = `${kpis.fluxo}%`;
+    document.getElementById("barFluxo").style.width = `${kpis.fluxo}%`;
 
-    const epiCount = window.SimLab.State.getEpiCount();
     const epiStrip = document.getElementById("hudEpiStrip");
     if (epiStrip) {
-      epiStrip.innerHTML = `<span>EPIs NR-6 EQUIPADOS</span><strong>${epiCount}/5</strong>`;
+      epiStrip.innerHTML = `<span>EPIs EM USO</span><strong>${window.SimLab.State.getEpiCount()} itens</strong>`;
     }
 
-    const enc = window.SimLab.DATA.encounters[state.activeEncounterIdx];
-    if (enc) {
-      document.getElementById("hudMissionText").textContent = enc.objective;
-      const targetSec = window.SimLab.DATA.sectors[enc.targetSector];
+    const opStrip = document.getElementById("hudOpStrip");
+    if (opStrip && sc) {
+      opStrip.innerHTML = `<span>${sc.order.code}: ${Math.floor(sim.producedQty)}/${sc.order.targetQty} pçs</span><span>TURNO: ${sim.shiftMinutes.toFixed(0)} min</span>`;
+    }
+
+    const stg = sc && sc.stages[state.activeEncounterIdx];
+    if (stg) {
+      document.getElementById("hudMissionText").textContent = stg.objective;
+      const targetSec = sc.sectors[stg.targetSector];
       if (targetSec) {
         document.getElementById("hudGpsTarget").textContent = `GPS: ${targetSec.name.toUpperCase()}`;
       }
@@ -246,55 +199,42 @@ window.SimLab = window.SimLab || {};
 
   function renderWheel() {
     const state = window.SimLab.State.get();
+    const sc = window.SimLab.scenario;
     const grid = document.getElementById("wheelGrid");
-    if (!grid) return;
+    if (!grid || !sc) return;
 
-    const epiCards = window.SimLab.DATA.epis
-      .map((epi) => {
-        const eq = state.equippedEpis[epi.id];
-        return `
-          <button class="wheel-item ${eq ? "equipped" : ""}" data-wheel-epi="${epi.id}">
+    const equippedEpis = sc.epis.filter((e) => state.equippedEpis[e.id]);
+    const epiHtml = equippedEpis.length
+      ? equippedEpis
+          .map(
+            (epi) => `
+          <div class="wheel-item equipped">
             <div class="wheel-item-icon">${epi.icon}</div>
             <div class="wheel-item-title">${epi.name}</div>
-            <div class="wheel-item-sub">${eq ? "✓ EQUIPADO • " : ""}${epi.norm}</div>
-          </button>`;
-      })
-      .join("");
+            <div class="wheel-item-sub">✓ EQUIPADO NO VESTIÁRIO</div>
+          </div>`
+          )
+          .join("")
+      : `<div class="summary-box" style="grid-column:1/-1;">Nenhum EPI equipado ainda. Vá até a <strong>Portaria &amp; Vestiário SST</strong> para selecionar os EPIs da operação.</div>`;
 
-    const toolCards = window.SimLab.DATA.tools
+    const toolHtml = sc.tools
       .map((tool) => {
         const active = state.activeTool === tool.id;
         return `
           <button class="wheel-item ${active ? "equipped" : ""}" data-wheel-tool="${tool.id}">
             <div class="wheel-item-icon">${tool.icon}</div>
             <div class="wheel-item-title">${tool.name}</div>
-            <div class="wheel-item-sub">${active ? "★ FERRAMENTA ATIVA • " : ""}${tool.norm}</div>
+            <div class="wheel-item-sub">${active ? "★ ATIVA • " : ""}${tool.norm}</div>
           </button>`;
       })
       .join("");
 
-    grid.innerHTML = epiCards + toolCards;
-
-    grid.querySelectorAll("[data-wheel-epi]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const id = btn.getAttribute("data-wheel-epi");
-        state.equippedEpis[id] = !state.equippedEpis[id];
-        window.SimLab.State.save();
-        if (window.SimLab.State.getEpiCount() === 5) {
-          window.SimLab.State.completeEncounter("enc01", "KIT NR-6 EQUIPADO COM SUCESSO");
-        }
-        renderWheel();
-        refreshHud();
-        if (state.activeSector) window.SimLab.Labs.renderSectorPanel();
-      });
-    });
-
+    grid.innerHTML = epiHtml + toolHtml;
     grid.querySelectorAll("[data-wheel-tool]").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.activeTool = btn.getAttribute("data-wheel-tool");
         window.SimLab.State.save();
         renderWheel();
-        refreshHud();
       });
     });
   }
@@ -303,7 +243,6 @@ window.SimLab = window.SimLab || {};
     renderWheel();
     document.getElementById("wheelOverlay").classList.remove("hidden");
   }
-
   function closeWheel() {
     document.getElementById("wheelOverlay").classList.add("hidden");
   }
@@ -312,6 +251,8 @@ window.SimLab = window.SimLab || {};
     ensureAvatarStudioUI();
     const state = window.SimLab.State.get();
     const av = state.avatar;
+    const sim = window.SimLab.Engine.S();
+    const kpis = window.SimLab.Engine.computeKpis();
 
     document.getElementById("inpSquadName").value = state.squadName || "";
     document.getElementById("inpOperatorName").value = state.operatorName || "";
@@ -328,37 +269,41 @@ window.SimLab = window.SimLab || {};
     document.getElementById("chkAvVest").checked = Boolean(av.vest);
     document.getElementById("inpFieldNotes").value = state.fieldNotes || "";
 
-    const doneCount = Object.keys(state.completedEncounters).length;
     document.getElementById("clipboardSummary").innerHTML = `
-      <strong>Resumo de Telemetria da Squad:</strong><br/>
-      • Encontros Concluídos (Bloco 1): <strong>${doneCount}/5</strong><br/>
-      • Indicadores Atuais: <strong>OEE ${state.kpis.oee}%</strong> | <strong>SST ${state.kpis.sst}%</strong> | <strong>Fluxo ${state.kpis.fluxo}%</strong><br/>
-      • EPIs NR-6 Equipados: <strong>${window.SimLab.State.getEpiCount()}/5</strong>
+      <strong>Indicadores Reais Calculados do Turno:</strong><br/>
+      • Disponibilidade: <strong>${kpis.oee}%</strong> | SST: <strong>${kpis.sst}%</strong> | Fluxo/Acuracidade: <strong>${kpis.fluxo}%</strong><br/>
+      • OP-2026-041: <strong>${Math.floor(sim.producedQty)}/40 peças</strong> | Tempo Decorrido: <strong>${sim.shiftMinutes.toFixed(1)} min</strong>
     `;
-
     document.getElementById("clipboardModal").classList.remove("hidden");
     refreshPortraits();
   }
-
   function closeClipboard() {
     document.getElementById("clipboardModal").classList.add("hidden");
   }
 
   function openTeacher() {
     const state = window.SimLab.State.get();
-    const doneList = window.SimLab.DATA.encounters
-      .map((e) => `${state.completedEncounters[e.id] ? "✅" : "⏳"} ${e.title}`)
+    const sim = window.SimLab.Engine.S();
+    const kpis = window.SimLab.Engine.computeKpis();
+    const pareto = window.SimLab.Engine.getParetoData();
+
+    const stopsHtml = pareto
+      .map((p) => `• ${p.cause}: <strong>${p.minutes.toFixed(1)} min</strong> (${p.pct}%)`)
       .join("<br/>");
 
+    const occHtml = sim.occurrenceChoices.length
+      ? sim.occurrenceChoices.map((o) => `• ${o.occurrence} → <strong>${o.chosen}</strong>`).join("<br/>")
+      : "• Nenhuma ocorrência respondida ainda.";
+
     document.getElementById("teacherStats").innerHTML = `
-      <strong>Squad:</strong> ${state.squadName} (${state.operatorName})<br/>
-      <strong>Telemetria:</strong> OEE ${state.kpis.oee}% • SST ${state.kpis.sst}% • Fluxo ${state.kpis.fluxo}%<br/><br/>
-      <strong>Status dos Encontros (Bloco 1):</strong><br/>
-      ${doneList}
+      <strong>Aluno / Squad:</strong> ${state.operatorName} (${state.squadName})<br/>
+      <strong>KPIs Reais:</strong> Disponibilidade ${kpis.oee}% • SST ${kpis.sst}% • Fluxo/Acuracidade ${kpis.fluxo}%<br/>
+      <strong>Acuracidade OP:</strong> ${sim.opCalcAccuracy}% | <strong>Acuracidade Kit:</strong> ${sim.kitAccuracy}% | <strong>Qualidade:</strong> ${sim.qualityScore}% | <strong>CONAMA 275:</strong> ${sim.wasteScore}%<br/><br/>
+      <strong>Paradas Reais Causadas no Turno:</strong><br/>${stopsHtml}<br/><br/>
+      <strong>Decisões Éticas / SST:</strong><br/>${occHtml}
     `;
     document.getElementById("teacherModal").classList.remove("hidden");
   }
-
   function closeTeacher() {
     document.getElementById("teacherModal").classList.add("hidden");
   }
@@ -369,32 +314,15 @@ window.SimLab = window.SimLab || {};
     document.getElementById("missionToastTitle").textContent = title;
     document.getElementById("missionToastDelta").textContent = deltaText;
     toast.classList.remove("hidden");
-
     if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      toast.classList.add("hidden");
-    }, 3600);
-  }
-
-  function startShiftClock() {
-    const clockEl = document.getElementById("hudClock");
-    if (!clockEl) return;
-    const update = () => {
-      const now = new Date();
-      const hh = String(now.getHours()).padStart(2, "0");
-      const mm = String(now.getMinutes()).padStart(2, "0");
-      clockEl.textContent = `TURNO 01 • ${hh}:${mm}`;
-    };
-    update();
-    setInterval(update, 15000);
+    toastTimer = setTimeout(() => toast.classList.add("hidden"), 3800);
   }
 
   function bindEvents() {
     document.getElementById("encounterSelect").addEventListener("change", (e) => {
       const idx = parseInt(e.target.value, 10);
       if (!Number.isNaN(idx)) {
-        const state = window.SimLab.State.get();
-        state.activeEncounterIdx = idx;
+        window.SimLab.State.get().activeEncounterIdx = idx;
         window.SimLab.State.save();
         refreshHud();
       }
@@ -402,18 +330,6 @@ window.SimLab = window.SimLab || {};
 
     document.getElementById("btnOpenWheel").addEventListener("click", openWheel);
     document.getElementById("btnCloseWheel").addEventListener("click", closeWheel);
-    document.getElementById("btnEquipAllEpi").addEventListener("click", () => {
-      const state = window.SimLab.State.get();
-      Object.keys(state.equippedEpis).forEach((k) => {
-        state.equippedEpis[k] = true;
-      });
-      window.SimLab.State.save();
-      window.SimLab.State.completeEncounter("enc01", "KIT NR-6 EQUIPADO COM SUCESSO");
-      renderWheel();
-      refreshHud();
-      if (state.activeSector) window.SimLab.Labs.renderSectorPanel();
-    });
-
     document.getElementById("btnOpenAvatar").addEventListener("click", openClipboard);
     document.getElementById("btnOpenClipboard").addEventListener("click", openClipboard);
     document.getElementById("btnCloseClipboard").addEventListener("click", closeClipboard);
@@ -427,14 +343,8 @@ window.SimLab = window.SimLab || {};
       refreshHud();
     });
 
-    document.getElementById("btnSaveJson").addEventListener("click", () => {
-      window.SimLab.State.exportJsonFile();
-    });
-
-    document.getElementById("btnLoadJson").addEventListener("click", () => {
-      document.getElementById("fileLoadJson").click();
-    });
-
+    document.getElementById("btnSaveJson").addEventListener("click", () => window.SimLab.State.exportJsonFile());
+    document.getElementById("btnLoadJson").addEventListener("click", () => document.getElementById("fileLoadJson").click());
     document.getElementById("fileLoadJson").addEventListener("change", (e) => {
       const file = e.target.files[0];
       if (!file) return;
@@ -447,23 +357,20 @@ window.SimLab = window.SimLab || {};
       e.target.value = "";
     });
 
-    document.getElementById("btnExportCsv").addEventListener("click", () => {
-      window.SimLab.State.exportCsvFile();
-    });
-
+    document.getElementById("btnExportCsv").addEventListener("click", () => window.SimLab.State.exportCsvFile());
     document.getElementById("btnOpenTeacher").addEventListener("click", openTeacher);
     document.getElementById("btnCloseTeacher").addEventListener("click", closeTeacher);
 
     document.getElementById("btnUnlockAll").addEventListener("click", () => {
       const state = window.SimLab.State.get();
-      state.unlockedUpTo = window.SimLab.DATA.encounters.length - 1;
+      state.unlockedUpTo = window.SimLab.scenario.stages.length - 1;
       window.SimLab.State.save();
       refreshHud();
       openTeacher();
     });
 
     document.getElementById("btnResetShift").addEventListener("click", () => {
-      if (confirm("Reiniciar todo o progresso do turno atual neste navegador?")) {
+      if (confirm("Reiniciar todo o turno e limpar telemetria neste navegador?")) {
         window.SimLab.State.resetAll();
         window.SimLab.Labs.closeSector();
         closeTeacher();
@@ -471,67 +378,38 @@ window.SimLab = window.SimLab || {};
       }
     });
 
-    document.getElementById("btnExitSector").addEventListener("click", () => {
-      window.SimLab.ParkEngine.exitSector();
-    });
-
-    document.getElementById("actionPrompt").addEventListener("click", () => {
-      window.SimLab.ParkEngine.triggerPrimaryAction();
-    });
+    document.getElementById("btnExitSector").addEventListener("click", () => window.SimLab.ParkEngine.exitSector());
+    document.getElementById("actionPrompt").addEventListener("click", () => window.SimLab.ParkEngine.triggerPrimaryAction());
 
     window.addEventListener("keydown", (e) => {
       if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
-
       if (e.key === "Tab") {
         e.preventDefault();
-        const wheel = document.getElementById("wheelOverlay");
-        if (wheel.classList.contains("hidden")) openWheel();
-        else closeWheel();
-        return;
-      }
-
-      if (e.key.toLowerCase() === "p") {
+        document.getElementById("wheelOverlay").classList.contains("hidden") ? openWheel() : closeWheel();
+      } else if (e.key.toLowerCase() === "p") {
         e.preventDefault();
-        const clip = document.getElementById("clipboardModal");
-        if (clip.classList.contains("hidden")) openClipboard();
-        else closeClipboard();
-        return;
-      }
-
-      if (e.key === "Escape") {
+        document.getElementById("clipboardModal").classList.contains("hidden") ? openClipboard() : closeClipboard();
+      } else if (e.key === "Escape") {
         closeWheel();
         closeClipboard();
         closeTeacher();
-        const state = window.SimLab.State.get();
-        if (state.activeSector) {
-          window.SimLab.ParkEngine.exitSector();
-        }
-        return;
-      }
-
-      if (e.key.toLowerCase() === "e" || e.key === "Enter") {
-        if (window.SimLab.ParkEngine.hasActionAvailable()) {
-          e.preventDefault();
-          window.SimLab.ParkEngine.triggerPrimaryAction();
-        }
+        if (window.SimLab.State.get().activeSector) window.SimLab.ParkEngine.exitSector();
+      } else if ((e.key.toLowerCase() === "e" || e.key === "Enter") && window.SimLab.ParkEngine.hasActionAvailable()) {
+        e.preventDefault();
+        window.SimLab.ParkEngine.triggerPrimaryAction();
       }
     });
   }
 
   document.addEventListener("DOMContentLoaded", () => {
     ensureHudPortrait();
-    window.SimLab.State.preloadAssets(() => {
-      refreshHud();
-    });
+    window.SimLab.State.preloadAssets(() => refreshHud());
     window.SimLab.ParkEngine.init();
     bindEvents();
-    startShiftClock();
     refreshHud();
 
     const state = window.SimLab.State.get();
-    if (state.activeSector) {
-      window.SimLab.Labs.openSector(state.activeSector);
-    }
+    if (state.activeSector) window.SimLab.Labs.openSector(state.activeSector);
   });
 
   window.SimLab.App = {

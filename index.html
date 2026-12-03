@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NorteMetais SimLab 4.0 — Central Tática Industrial</title>
-  <link rel="stylesheet" href=css/style.css />
+  <title>NorteMetais SimLab 4.0 — Gêmeo Digital Assistente de Produção</title>
+  <link rel="stylesheet" href="css/style.css" />
   <style>
     :root {
       --bg-dark: #0b0f14;
@@ -225,6 +225,17 @@
 
     .epi-strip strong { color: var(--accent-cyan); }
 
+    .op-strip {
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(148, 163, 184, 0.18);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--accent-amber);
+      display: flex;
+      justify-content: space-between;
+    }
+
     .hud-bottom-left {
       position: absolute;
       bottom: 16px;
@@ -340,7 +351,7 @@
 
     .sector-drawer {
       position: absolute;
-      top: 155px;
+      top: 175px;
       right: 14px;
       bottom: 16px;
       width: 390px;
@@ -588,7 +599,7 @@
       <div class="brand-card">
         <div class="brand-tag">NORTEMETAIS // SIMLAB 4.0</div>
         <div class="squad-row">
-          <span id="hudOperatorName" class="op-badge">OP-01 • TÉCNICO</span>
+          <span id="hudOperatorName" class="op-badge">OP-01 • ASSISTENTE</span>
           <button id="btnOpenAvatar" class="hud-btn hud-btn-ghost" title="Configurar Operador e Squad">
             👤 Operador
           </button>
@@ -596,11 +607,11 @@
       </div>
 
       <div class="toolbar-card">
-        <label for="encounterSelect" class="sr-only">Encontro Ativo</label>
-        <select id="encounterSelect" class="hud-select" title="Selecionar Encontro do Bloco 1"></select>
+        <label for="encounterSelect" class="sr-only">Etapa do Turno</label>
+        <select id="encounterSelect" class="hud-select" title="Selecionar Etapa do Turno"></select>
 
-        <button id="btnOpenWheel" class="hud-btn hud-btn-accent" title="Abrir Roda de EPIs e Ferramentas [TAB]">
-          ⚙️ Roda Tática [TAB]
+        <button id="btnOpenWheel" class="hud-btn hud-btn-accent" title="Abrir Inventário e Ferramentas [TAB]">
+          ⚙️ Inventário [TAB]
         </button>
         <button id="btnOpenClipboard" class="hud-btn" title="Abrir Prancheta Híbrida [P]">
           📋 Prancheta [P]
@@ -612,7 +623,7 @@
           📂 Carregar
         </button>
         <input type="file" id="fileLoadJson" accept=".json" hidden />
-        <button id="btnExportCsv" class="hud-btn" title="Exportar Tabela de Paradas para Excel (.CSV)">
+        <button id="btnExportCsv" class="hud-btn" title="Exportar Tabela de Paradas Reais (.CSV)">
           📊 Paradas (.CSV)
         </button>
         <button id="btnOpenTeacher" class="hud-btn hud-btn-ghost" title="Painel de Acompanhamento Docente">
@@ -624,35 +635,39 @@
     <aside class="hud-top-right" aria-label="Telemetria da Planta">
       <div class="telemetry-header">
         <span id="hudSectorLabel" class="sector-pill">PÁTIO EXTERNO</span>
-        <span id="hudClock" class="clock-pill">TURNO 01 • 07:15</span>
+        <span id="hudClock" class="clock-pill">TURNO 01 • 07:00</span>
       </div>
 
       <div class="kpi-row">
         <div class="kpi-meta">
-          <span class="kpi-name">OEE GLOBAL</span>
-          <span id="valOee" class="kpi-val">52%</span>
+          <span class="kpi-name">DISPONIBILIDADE</span>
+          <span id="valOee" class="kpi-val">100%</span>
         </div>
-        <div class="kpi-track"><div id="barOee" class="kpi-fill fill-oee" style="width: 52%"></div></div>
+        <div class="kpi-track"><div id="barOee" class="kpi-fill fill-oee" style="width: 100%"></div></div>
       </div>
 
       <div class="kpi-row">
         <div class="kpi-meta">
-          <span class="kpi-name">SST (NR-6 / NR-12)</span>
-          <span id="valSst" class="kpi-val">28%</span>
+          <span class="kpi-name">CONFORM. SST</span>
+          <span id="valSst" class="kpi-val">0%</span>
         </div>
-        <div class="kpi-track"><div id="barSst" class="kpi-fill fill-sst" style="width: 28%"></div></div>
+        <div class="kpi-track"><div id="barSst" class="kpi-fill fill-sst" style="width: 0%"></div></div>
       </div>
 
       <div class="kpi-row">
         <div class="kpi-meta">
-          <span class="kpi-name">FLUXO / 5S</span>
-          <span id="valFluxo" class="kpi-val">40%</span>
+          <span class="kpi-name">ACURAC. / FLUXO</span>
+          <span id="valFluxo" class="kpi-val">0%</span>
         </div>
-        <div class="kpi-track"><div id="barFluxo" class="kpi-fill fill-fluxo" style="width: 40%"></div></div>
+        <div class="kpi-track"><div id="barFluxo" class="kpi-fill fill-fluxo" style="width: 0%"></div></div>
       </div>
 
       <div class="epi-strip" id="hudEpiStrip" title="Status dos EPIs NR-6">
-        EPIs NR-6: <strong>0/5</strong>
+        <span>EPIs EM USO</span><strong>0 itens</strong>
+      </div>
+
+      <div class="op-strip" id="hudOpStrip" title="Andamento da Ordem de Produção">
+        <span>OP-2026-041: 0/40 pçs</span><span>TURNO: 0 min</span>
       </div>
     </aside>
 
@@ -661,7 +676,7 @@
         <canvas id="radarCanvas" width="240" height="145"></canvas>
         <div class="radar-footer">
           <span class="gps-dot"></span>
-          <span id="hudGpsTarget">GPS: PORTARIA SST</span>
+          <span id="hudGpsTarget">GPS: PORTARIA &amp; VESTIÁRIO SST</span>
         </div>
       </div>
     </section>
@@ -674,7 +689,7 @@
 
       <div class="mission-banner">
         <span class="mission-tag">OBJETIVO</span>
-        <span id="hudMissionText">Vá até a Portaria SST e pressione [E] para equipar os EPIs NR-6.</span>
+        <span id="hudMissionText">Vá à Portaria SST e selecione apenas os 5 EPIs adequados para estamparia e manuseio de chapas.</span>
       </div>
     </section>
 
@@ -682,7 +697,7 @@
       <div class="drawer-header">
         <div>
           <div id="sectorSubtitle" class="drawer-kicker">SETOR OPERACIONAL</div>
-          <h2 id="sectorTitle" class="drawer-title">Portaria SST</h2>
+          <h2 id="sectorTitle" class="drawer-title">Portaria &amp; Vestiário SST</h2>
         </div>
         <button id="btnExitSector" class="hud-btn hud-btn-danger" title="Retornar ao Pátio [ESC]">
           ⬅ Pátio [ESC]
@@ -692,21 +707,20 @@
     </aside>
 
     <div id="missionToast" class="mission-toast hidden">
-      <div class="toast-kicker">ORDEM DE SERVIÇO CONCLUÍDA</div>
-      <div id="missionToastTitle" class="toast-title">SEGURANÇA NR-6 VALIDADA</div>
-      <div id="missionToastDelta" class="toast-delta">+22% SST • +5% OEE</div>
+      <div class="toast-kicker">TELEMETRIA DE PRODUÇÃO</div>
+      <div id="missionToastTitle" class="toast-title">EVENTO REGISTRADO</div>
+      <div id="missionToastDelta" class="toast-delta">Indicadores recalculados</div>
     </div>
 
     <div id="wheelOverlay" class="modal-backdrop hidden">
       <div class="wheel-container">
         <div class="wheel-header">
-          <span class="drawer-kicker">SELETOR TÁTICO DE CAMPO [TAB]</span>
-          <h3>Equipamentos de Proteção (NR-6) &amp; Ferramentas</h3>
-          <p>Clique nos itens para equipar/desequipar ou selecionar sua ferramenta ativa.</p>
+          <span class="drawer-kicker">INVENTÁRIO DO OPERADOR [TAB]</span>
+          <h3>EPIs Equipados no Vestiário &amp; Ferramentas</h3>
+          <p>A seleção dos EPIs é feita no armário da Portaria SST. Aqui você consulta seus itens e alterna sua ferramenta ativa.</p>
         </div>
         <div id="wheelGrid" class="wheel-grid"></div>
         <div class="wheel-footer">
-          <button id="btnEquipAllEpi" class="hud-btn hud-btn-accent">⚡ Equipar Kit NR-6 Completo</button>
           <button id="btnCloseWheel" class="hud-btn">Fechar [TAB / ESC]</button>
         </div>
       </div>
@@ -716,44 +730,17 @@
       <div class="modal-card">
         <div class="modal-header">
           <div>
-            <div class="drawer-kicker">REGISTRO DE TURNO &amp; IDENTIFICAÇÃO</div>
+            <div class="drawer-kicker">ESTÚDIO DO OPERADOR &amp; REGISTRO DE TURNO</div>
             <h3>Prancheta Técnica da Squad</h3>
           </div>
           <button id="btnCloseClipboard" class="hud-btn">✕</button>
         </div>
         <div class="modal-body">
-          <div class="form-grid">
-            <div class="form-group">
-              <label for="inpSquadName">Nome da Squad / Equipe</label>
-              <input id="inpSquadName" type="text" placeholder="Ex.: Squad Alpha - Turno A" />
-            </div>
-            <div class="form-group">
-              <label for="inpOperatorName">Nome / Matrícula do Operador</label>
-              <input id="inpOperatorName" type="text" placeholder="Ex.: Lucas M. (SENAI-04)" />
-            </div>
-            <div class="form-group">
-              <label for="inpUniformColor">Cor do Uniforme Industrial</label>
-              <select id="inpUniformColor">
-                <option value="#1e3a5f">Azul Marinho Industrial</option>
-                <option value="#374151">Grafite Manutenção</option>
-                <option value="#14532d">Verde Segurança / Qualidade</option>
-                <option value="#7c2d12">Terracota Fundição / Prensa</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label for="inpHelmetColor">Capacete (Função)</label>
-              <select id="inpHelmetColor">
-                <option value="#f8fafc">Branco — Engenharia / Liderança</option>
-                <option value="#eab308">Amarelo — Operação / Produção</option>
-                <option value="#38bdf8">Azul — Manutenção Industrial</option>
-                <option value="#22c55e">Verde — Segurança / SST</option>
-              </select>
-            </div>
-          </div>
+          <div class="form-grid"></div>
 
           <div class="form-group">
-            <label for="inpFieldNotes">Diário de Bordo / Observações de Campo (5S, NR-12, Gargalos)</label>
-            <textarea id="inpFieldNotes" rows="5" placeholder="Registre aqui as anomalias encontradas, causas-raiz e ações propostas pela squad..."></textarea>
+            <label for="inpFieldNotes">Diário de Bordo / Ocorrências / Plano 5W2H</label>
+            <textarea id="inpFieldNotes" rows="4" placeholder="Registre aqui desvios de abastecimento, causas-raiz e ações propostas pela squad..."></textarea>
           </div>
 
           <div id="clipboardSummary" class="summary-box"></div>
@@ -768,15 +755,15 @@
       <div class="modal-card">
         <div class="modal-header">
           <div>
-            <div class="drawer-kicker">CONTROLE DO INSTRUTOR SENAI</div>
-            <h3>Painel Docente — Bloco 1 (Encontros 01 a 05)</h3>
+            <div class="drawer-kicker">AUDITORIA DOCENTE SENAI</div>
+            <h3>Painel Docente — Telemetria Real do Turno</h3>
           </div>
           <button id="btnCloseTeacher" class="hud-btn">✕</button>
         </div>
         <div class="modal-body">
           <div id="teacherStats" class="summary-box"></div>
           <div class="teacher-actions">
-            <button id="btnUnlockAll" class="hud-btn hud-btn-accent">🔓 Liberar Todos os Encontros (01–05)</button>
+            <button id="btnUnlockAll" class="hud-btn hud-btn-accent">🔓 Liberar Todas as Etapas (01–07)</button>
             <button id="btnResetShift" class="hud-btn hud-btn-danger">🔄 Reiniciar Turno Atual</button>
           </div>
         </div>
@@ -784,10 +771,14 @@
     </div>
   </div>
 
-  <script src="js/data_bloco1.js"></script>
-  <script src="js/state.js"></script>
-  <script src="js/park_iso.js"></script>
-  <script src="js/labs_bloco1.js"></script>
+  <!-- CARREGAMENTO MODULAR: CORE -> SCENARIO -> TASKS -> RENDER -> APP -->
+  <script src="js/core/state.js"></script>
+  <script src="js/core/engine.js"></script>
+  <script src="js/scenarios/metalmecanica.js"></script>
+  <script src="js/core/labs.js"></script>
+  <script src="js/tasks/tasks.js"></script>
+  <script src="js/render/avatar.js"></script>
+  <script src="js/render/park_iso.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

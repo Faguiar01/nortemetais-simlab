@@ -36,9 +36,7 @@ window.SimLab = window.SimLab || {};
     if (doorTransition.phase === "out") {
       doorTransition.alpha = Math.min(1, doorTransition.alpha + dt * speed);
       if (doorTransition.alpha >= 1) {
-        if (typeof doorTransition.onMidpoint === "function") {
-          doorTransition.onMidpoint();
-        }
+        if (typeof doorTransition.onMidpoint === "function") doorTransition.onMidpoint();
         doorTransition.phase = "in";
       }
     } else if (doorTransition.phase === "in") {
@@ -50,12 +48,9 @@ window.SimLab = window.SimLab || {};
     }
   }
 
-  /* Mantém o personagem nos corredores caminháveis e fora das máquinas/caçambas */
   function resolveWalkablePos(sec, nx, ny) {
     const bounds =
-      sec && sec.walkBounds
-        ? sec.walkBounds
-        : { minX: 0.14, maxX: 0.86, minY: 0.50, maxY: 0.88 };
+      sec && sec.walkBounds ? sec.walkBounds : { minX: 0.14, maxX: 0.86, minY: 0.50, maxY: 0.88 };
     let x = Math.max(bounds.minX, Math.min(bounds.maxX, nx));
     let y = Math.max(bounds.minY, Math.min(bounds.maxY, ny));
 
@@ -66,10 +61,8 @@ window.SimLab = window.SimLab || {};
         const dist = Math.hypot(dx, dy);
         if (dist < 1.0) {
           const safeDist = Math.max(dist, 0.001);
-          x = ob.x + (dx / safeDist) * ob.rx;
-          y = ob.y + (dy / safeDist) * ob.ry;
-          x = Math.max(bounds.minX, Math.min(bounds.maxX, x));
-          y = Math.max(bounds.minY, Math.min(bounds.maxY, y));
+          x = Math.max(bounds.minX, Math.min(bounds.maxX, ob.x + (dx / safeDist) * ob.rx));
+          y = Math.max(bounds.minY, Math.min(bounds.maxY, ob.y + (dy / safeDist) * ob.ry));
         }
       });
     }
@@ -119,7 +112,6 @@ window.SimLab = window.SimLab || {};
       if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
       keys[e.key.toLowerCase()] = true;
     });
-
     window.addEventListener("keyup", (e) => {
       keys[e.key.toLowerCase()] = false;
     });
@@ -137,20 +129,18 @@ window.SimLab = window.SimLab || {};
         const drawerShift = rect.width > 900 ? 395 : 0;
         const vp = getCoverRect(rect.width, rect.height, img, drawerShift);
 
-        if (window.SimLab.Labs && window.SimLab.Labs.getHotspots) {
-          const hotspots = window.SimLab.Labs.getHotspots(state.activeSector);
-          for (const hs of hotspots) {
-            const hx = vp.x + hs.x * vp.w;
-            const hy = vp.y + hs.y * vp.h;
-            if (Math.hypot(cx - hx, cy - hy) <= 38) {
-              const tx = hs.standX !== undefined ? hs.standX : hs.x;
-              const ty = hs.standY !== undefined ? hs.standY : hs.y + 0.12;
-              const safe = resolveWalkablePos(sec, tx, ty);
-              state.player.targetX = safe.x;
-              state.player.targetY = safe.y;
-              pendingHotspotId = hs.id;
-              return;
-            }
+        const hotspots = window.SimLab.Labs.getHotspots(state.activeSector);
+        for (const hs of hotspots) {
+          const hx = vp.x + hs.x * vp.w;
+          const hy = vp.y + hs.y * vp.h;
+          if (Math.hypot(cx - hx, cy - hy) <= 38) {
+            const tx = hs.standX !== undefined ? hs.standX : hs.x;
+            const ty = hs.standY !== undefined ? hs.standY : hs.y + 0.12;
+            const safe = resolveWalkablePos(sec, tx, ty);
+            state.player.targetX = safe.x;
+            state.player.targetY = safe.y;
+            pendingHotspotId = hs.id;
+            return;
           }
         }
 
@@ -163,9 +153,7 @@ window.SimLab = window.SimLab || {};
           }
         }
 
-        const rawX = (cx - vp.x) / vp.w;
-        const rawY = (cy - vp.y) / vp.h;
-        const safe = resolveWalkablePos(sec, rawX, rawY);
+        const safe = resolveWalkablePos(sec, (cx - vp.x) / vp.w, (cy - vp.y) / vp.h);
         pendingHotspotId = null;
         state.player.targetX = safe.x;
         state.player.targetY = safe.y;
@@ -180,9 +168,7 @@ window.SimLab = window.SimLab || {};
       Object.values(window.SimLab.DATA.sectors).forEach((sec) => {
         const sx = vp.x + sec.x * vp.w;
         const sy = vp.y + sec.y * vp.h;
-        if (Math.hypot(cx - sx, cy - sy) <= 42) {
-          clickedSector = sec;
-        }
+        if (Math.hypot(cx - sx, cy - sy) <= 42) clickedSector = sec;
       });
 
       if (clickedSector) {
@@ -217,9 +203,7 @@ window.SimLab = window.SimLab || {};
     const scale = Math.max(availW / iw, ch / ih);
     const w = iw * scale;
     const h = ih * scale;
-    const x = (availW - w) * 0.5;
-    const y = (ch - h) * 0.5;
-    return { x, y, w, h };
+    return { x: (availW - w) * 0.5, y: (ch - h) * 0.5, w, h };
   }
 
   function movePlayer(dt, sec, bounds, speed) {
@@ -278,6 +262,11 @@ window.SimLab = window.SimLab || {};
   }
 
   function updateSimulation(dt) {
+    /* Avança o motor do Gêmeo Digital em tempo real */
+    if (window.SimLab.Engine) {
+      window.SimLab.Engine.tick(dt);
+    }
+
     updateTransition(dt);
     if (doorTransition.active) return;
 
@@ -288,9 +277,7 @@ window.SimLab = window.SimLab || {};
       nearestSectorId = null;
       const sec = window.SimLab.DATA.sectors[state.activeSector];
       const bounds =
-        sec && sec.walkBounds
-          ? sec.walkBounds
-          : { minX: 0.14, maxX: 0.86, minY: 0.50, maxY: 0.88 };
+        sec && sec.walkBounds ? sec.walkBounds : { minX: 0.14, maxX: 0.86, minY: 0.50, maxY: 0.88 };
       movePlayer(dt, sec, bounds, 0.24);
 
       if (pendingHotspotId) {
@@ -299,9 +286,7 @@ window.SimLab = window.SimLab || {};
         if (targetHs) {
           const checkX = targetHs.standX !== undefined ? targetHs.standX : targetHs.x;
           const checkY = targetHs.standY !== undefined ? targetHs.standY : targetHs.y;
-          const reachedStand = Math.hypot(p.x - checkX, p.y - checkY) < 0.06;
-          const nearHotspot = Math.hypot(p.x - targetHs.x, p.y - targetHs.y) < 0.22;
-          if (reachedStand || nearHotspot) {
+          if (Math.hypot(p.x - checkX, p.y - checkY) < 0.06 || Math.hypot(p.x - targetHs.x, p.y - targetHs.y) < 0.22) {
             const idToRun = pendingHotspotId;
             pendingHotspotId = null;
             window.SimLab.Labs.triggerHotspot(state.activeSector, idToRun);
@@ -310,14 +295,11 @@ window.SimLab = window.SimLab || {};
       }
 
       let foundAction = null;
-      if (sec && sec.interiorExit) {
-        const dExit = Math.hypot(p.x - sec.interiorExit.x, p.y - sec.interiorExit.y);
-        if (dExit < 0.12) {
-          foundAction = { type: "exit", id: "exit", label: "Sair pela porta para o Pátio" };
-        }
+      if (sec && sec.interiorExit && Math.hypot(p.x - sec.interiorExit.x, p.y - sec.interiorExit.y) < 0.12) {
+        foundAction = { type: "exit", id: "exit", label: "Sair pela porta para o Pátio" };
       }
 
-      if (!foundAction && window.SimLab.Labs && window.SimLab.Labs.getHotspots) {
+      if (!foundAction) {
         const hotspots = window.SimLab.Labs.getHotspots(state.activeSector);
         let minD = 0.22;
         hotspots.forEach((hs) => {
@@ -347,10 +329,9 @@ window.SimLab = window.SimLab || {};
       }
     }
 
-    const sectors = window.SimLab.DATA.sectors;
     let found = null;
     let minDist = 0.085;
-    Object.values(sectors).forEach((sec) => {
+    Object.values(window.SimLab.DATA.sectors).forEach((sec) => {
       const d = Math.hypot(p.x - sec.x, p.y - sec.y);
       if (d < minDist) {
         minDist = d;
@@ -366,7 +347,6 @@ window.SimLab = window.SimLab || {};
     const promptEl = document.getElementById("actionPrompt");
     const textEl = document.getElementById("actionPromptText");
     if (!promptEl || !textEl) return;
-
     if (text) {
       promptEl.classList.remove("hidden");
       textEl.textContent = text;
@@ -380,49 +360,14 @@ window.SimLab = window.SimLab || {};
     const state = window.SimLab.State.get();
     if (state.activeSector) {
       if (nearestInteriorAction) {
-        if (nearestInteriorAction.type === "exit") {
-          exitSector();
-        } else if (nearestInteriorAction.type === "hotspot") {
+        if (nearestInteriorAction.type === "exit") exitSector();
+        else if (nearestInteriorAction.type === "hotspot") {
           window.SimLab.Labs.triggerHotspot(state.activeSector, nearestInteriorAction.id);
         }
       }
       return;
     }
-
-    if (nearestSectorId) {
-      enterSector(nearestSectorId);
-    }
-  }
-
-  function drawYardFallback(cw, ch) {
-    ctx.fillStyle = "#161b22";
-    ctx.fillRect(0, 0, cw, ch);
-    ctx.strokeStyle = "rgba(148, 163, 184, 0.08)";
-    ctx.lineWidth = 1;
-    for (let x = 0; x < cw; x += 64) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, ch);
-      ctx.stroke();
-    }
-    for (let y = 0; y < ch; y += 64) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(cw, y);
-      ctx.stroke();
-    }
-  }
-
-  function drawDestinationMarker(destPos, player) {
-    const dDest = Math.hypot(player.targetX - player.x, player.targetY - player.y);
-    if (dDest <= 0.015) return;
-    ctx.save();
-    ctx.strokeStyle = "rgba(34, 211, 238, 0.85)";
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.ellipse(destPos.x, destPos.y, 16, 7.5, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
+    if (nearestSectorId) enterSector(nearestSectorId);
   }
 
   function drawExteriorYard(cw, ch, timeSec) {
@@ -430,22 +375,13 @@ window.SimLab = window.SimLab || {};
     const img = window.SimLab.State.getAssetImage("patio");
     const vp = getCoverRect(cw, ch, img);
 
-    if (img) {
-      ctx.drawImage(img, vp.x, vp.y, vp.w, vp.h);
-      const grad = ctx.createRadialGradient(cw * 0.5, ch * 0.5, ch * 0.25, cw * 0.5, ch * 0.5, cw * 0.72);
-      grad.addColorStop(0, "rgba(0,0,0,0.02)");
-      grad.addColorStop(1, "rgba(5,8,13,0.38)");
-      ctx.fillStyle = grad;
+    if (img) ctx.drawImage(img, vp.x, vp.y, vp.w, vp.h);
+    else {
+      ctx.fillStyle = "#161b22";
       ctx.fillRect(0, 0, cw, ch);
-    } else {
-      drawYardFallback(cw, ch);
     }
 
-    const toScreen = (nx, ny) => ({
-      x: vp.x + nx * vp.w,
-      y: vp.y + ny * vp.h
-    });
-
+    const toScreen = (nx, ny) => ({ x: vp.x + nx * vp.w, y: vp.y + ny * vp.h });
     const enc = window.SimLab.DATA.encounters[state.activeEncounterIdx];
     const targetSec = enc ? window.SimLab.DATA.sectors[enc.targetSector] : null;
     const pPos = toScreen(state.player.x, state.player.y);
@@ -472,12 +408,6 @@ window.SimLab = window.SimLab || {};
       const rx = (isTarget ? 30 : 23) + pulse * 4;
       const ry = rx * 0.52;
 
-      const beamGrad = ctx.createLinearGradient(pos.x, pos.y - 62, pos.x, pos.y);
-      beamGrad.addColorStop(0, "rgba(34, 211, 238, 0)");
-      beamGrad.addColorStop(1, isTarget ? "rgba(34, 211, 238, 0.28)" : "rgba(245, 158, 11, 0.16)");
-      ctx.fillStyle = beamGrad;
-      ctx.fillRect(pos.x - rx * 0.65, pos.y - 62, rx * 1.3, 62);
-
       ctx.save();
       ctx.strokeStyle = isTarget ? "#22d3ee" : sec.color;
       ctx.lineWidth = isNear ? 3.5 : 2.2;
@@ -485,37 +415,21 @@ window.SimLab = window.SimLab || {};
       ctx.ellipse(pos.x, pos.y, rx, ry, 0, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.fillStyle = isTarget ? "rgba(34, 211, 238, 0.24)" : "rgba(15, 23, 42, 0.45)";
-      ctx.beginPath();
-      ctx.ellipse(pos.x, pos.y, rx * 0.65, ry * 0.65, 0, 0, Math.PI * 2);
-      ctx.fill();
-
       const label = isNear ? `[E] ${sec.name}` : sec.name;
       ctx.font = "700 11px Segoe UI, sans-serif";
       const tw = ctx.measureText(label).width + 16;
-      const bx = pos.x - tw / 2;
-      const by = pos.y - 42;
-
       ctx.fillStyle = isNear ? "rgba(8, 145, 178, 0.94)" : "rgba(11, 15, 22, 0.88)";
-      ctx.strokeStyle = isTarget ? "#22d3ee" : "rgba(148, 163, 184, 0.45)";
-      ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.roundRect(bx, by, tw, 22, 3);
+      ctx.roundRect(pos.x - tw / 2, pos.y - 42, tw, 22, 3);
       ctx.fill();
-      ctx.stroke();
-
       ctx.fillStyle = "#f8fafc";
       ctx.textAlign = "center";
-      ctx.fillText(label, pos.x, by + 15);
+      ctx.fillText(label, pos.x, pos.y - 27);
       ctx.restore();
     });
 
-    drawDestinationMarker(toScreen(state.player.targetX, state.player.targetY), state.player);
-
-    /* Altura proporcional ao Pátio Aéreo + profundidade em Y */
     const depthFactor = 0.78 + state.player.y * 0.42;
-    const charHeightPx = vp.h * 0.105 * depthFactor;
-    window.SimLab.AvatarRenderer.drawWorldCharacter(ctx, pPos.x, pPos.y, state, timeSec, charHeightPx);
+    window.SimLab.AvatarRenderer.drawWorldCharacter(ctx, pPos.x, pPos.y, state, timeSec, vp.h * 0.105 * depthFactor);
   }
 
   function drawInteriorSector(cw, ch, timeSec) {
@@ -528,106 +442,67 @@ window.SimLab = window.SimLab || {};
 
     ctx.fillStyle = "#090d14";
     ctx.fillRect(0, 0, cw, ch);
+    if (img) ctx.drawImage(img, vp.x, vp.y, vp.w, vp.h);
 
-    if (img) {
-      ctx.drawImage(img, vp.x, vp.y, vp.w, vp.h);
-      ctx.fillStyle = "rgba(5, 8, 13, 0.10)";
-      ctx.fillRect(0, 0, cw, ch);
-    } else {
-      drawYardFallback(cw, ch);
-    }
-
-    const toScreen = (nx, ny) => ({
-      x: vp.x + nx * vp.w,
-      y: vp.y + ny * vp.h
-    });
+    const toScreen = (nx, ny) => ({ x: vp.x + nx * vp.w, y: vp.y + ny * vp.h });
 
     if (sec && sec.interiorExit) {
       const exitPos = toScreen(sec.interiorExit.x, sec.interiorExit.y);
       const isNearExit = nearestInteriorAction && nearestInteriorAction.type === "exit";
-      const pulse = 0.5 + 0.5 * Math.sin(timeSec * 4);
-
       ctx.save();
       ctx.strokeStyle = isNearExit ? "#22d3ee" : "#f59e0b";
-      ctx.lineWidth = isNearExit ? 3.5 : 2.2;
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.ellipse(exitPos.x, exitPos.y, 34 + pulse * 4, 17 + pulse * 2, 0, 0, Math.PI * 2);
+      ctx.ellipse(exitPos.x, exitPos.y, 34, 17, 0, 0, Math.PI * 2);
       ctx.stroke();
-
-      ctx.fillStyle = "rgba(245, 158, 11, 0.22)";
-      ctx.beginPath();
-      ctx.ellipse(exitPos.x, exitPos.y, 26, 13, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      const exitLabel = isNearExit ? "[E] SAIR P/ PÁTIO" : "PORTA • SAÍDA";
       ctx.font = "700 11px Consolas, monospace";
-      const ew = ctx.measureText(exitLabel).width + 14;
-      ctx.fillStyle = isNearExit ? "rgba(8, 145, 178, 0.95)" : "rgba(11, 15, 22, 0.9)";
-      ctx.strokeStyle = isNearExit ? "#22d3ee" : "#f59e0b";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.roundRect(exitPos.x - ew / 2, exitPos.y + 18, ew, 20, 3);
-      ctx.fill();
-      ctx.stroke();
-
       ctx.fillStyle = "#f8fafc";
       ctx.textAlign = "center";
-      ctx.fillText(exitLabel, exitPos.x, exitPos.y + 32);
+      ctx.fillText(isNearExit ? "[E] SAIR P/ PÁTIO" : "PORTA • SAÍDA", exitPos.x, exitPos.y + 30);
       ctx.restore();
     }
 
-    if (window.SimLab.Labs && window.SimLab.Labs.getHotspots) {
-      const hotspots = window.SimLab.Labs.getHotspots(sectorId);
-      hotspots.forEach((hs, index) => {
-        const hx = vp.x + hs.x * vp.w;
-        const hy = vp.y + hs.y * vp.h;
-        const isNear = nearestInteriorAction && nearestInteriorAction.id === hs.id;
-        const pulse = 0.5 + 0.5 * Math.sin(timeSec * 5 + index);
-        const color = hs.done ? "#10b981" : "#22d3ee";
+    const hotspots = window.SimLab.Labs.getHotspots(sectorId);
+    hotspots.forEach((hs, index) => {
+      const hx = vp.x + hs.x * vp.w;
+      const hy = vp.y + hs.y * vp.h;
+      const isNear = nearestInteriorAction && nearestInteriorAction.id === hs.id;
+      const color = hs.done ? "#10b981" : "#22d3ee";
 
-        ctx.save();
-        ctx.strokeStyle = color;
-        ctx.lineWidth = isNear ? 3.5 : 2.5;
-        ctx.beginPath();
-        ctx.arc(hx, hy, 18 + pulse * 5, 0, Math.PI * 2);
-        ctx.stroke();
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = isNear ? 3.5 : 2.5;
+      ctx.beginPath();
+      ctx.arc(hx, hy, 18, 0, Math.PI * 2);
+      ctx.stroke();
 
-        ctx.fillStyle = hs.done ? "rgba(6, 78, 59, 0.9)" : "rgba(11, 15, 22, 0.9)";
-        ctx.beginPath();
-        ctx.arc(hx, hy, 14, 0, Math.PI * 2);
-        ctx.fill();
+      ctx.fillStyle = hs.done ? "rgba(6, 78, 59, 0.9)" : "rgba(11, 15, 22, 0.9)";
+      ctx.beginPath();
+      ctx.arc(hx, hy, 14, 0, Math.PI * 2);
+      ctx.fill();
 
-        ctx.fillStyle = "#f8fafc";
-        ctx.font = "700 12px Consolas, monospace";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(hs.done ? "✓" : String(index + 1), hx, hy);
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "700 12px Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(hs.done ? "✓" : String(index + 1), hx, hy);
 
-        const label = isNear ? `[E] ${hs.label}` : hs.label;
-        ctx.font = "700 11px Segoe UI, sans-serif";
-        const tw = ctx.measureText(label).width + 14;
-        ctx.fillStyle = isNear ? "rgba(8, 145, 178, 0.94)" : "rgba(10, 14, 20, 0.88)";
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.roundRect(hx - tw / 2, hy + 22, tw, 20, 3);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = "#f1f5f9";
-        ctx.fillText(label, hx, hy + 32);
-        ctx.restore();
-      });
-    }
+      const label = isNear ? `[E] ${hs.label}` : hs.label;
+      ctx.font = "700 11px Segoe UI, sans-serif";
+      const tw = ctx.measureText(label).width + 14;
+      ctx.fillStyle = isNear ? "rgba(8, 145, 178, 0.94)" : "rgba(10, 14, 20, 0.88)";
+      ctx.beginPath();
+      ctx.roundRect(hx - tw / 2, hy + 22, tw, 20, 3);
+      ctx.fill();
+      ctx.fillStyle = "#f1f5f9";
+      ctx.fillText(label, hx, hy + 32);
+      ctx.restore();
+    });
 
     const pPos = toScreen(state.player.x, state.player.y);
-    drawDestinationMarker(toScreen(state.player.targetX, state.player.targetY), state.player);
-
-    /* Altura proporcional aos equipamentos da sala + perspectiva em Y */
     const baseRatio = sec && sec.interiorScale ? sec.interiorScale : 0.23;
     const depthFactor = 0.72 + state.player.y * 0.48;
-    const charHeightPx = vp.h * baseRatio * depthFactor;
-    window.SimLab.AvatarRenderer.drawWorldCharacter(ctx, pPos.x, pPos.y, state, timeSec, charHeightPx);
+    window.SimLab.AvatarRenderer.drawWorldCharacter(ctx, pPos.x, pPos.y, state, timeSec, vp.h * baseRatio * depthFactor);
   }
 
   function drawDoorTransitionOverlay(cw, ch) {
@@ -635,7 +510,6 @@ window.SimLab = window.SimLab || {};
     ctx.save();
     ctx.fillStyle = `rgba(6, 9, 15, ${doorTransition.alpha})`;
     ctx.fillRect(0, 0, cw, ch);
-
     if (doorTransition.alpha > 0.45 && doorTransition.label) {
       ctx.fillStyle = `rgba(34, 211, 238, ${doorTransition.alpha})`;
       ctx.font = "700 14px Consolas, monospace";
@@ -650,20 +524,9 @@ window.SimLab = window.SimLab || {};
     const state = window.SimLab.State.get();
     const rw = radar.width;
     const rh = radar.height;
-
     rctx.clearRect(0, 0, rw, rh);
     rctx.fillStyle = "#0a0f17";
     rctx.fillRect(0, 0, rw, rh);
-
-    rctx.fillStyle = "#1e293b";
-    rctx.fillRect(rw * 0.14, rh * 0.56, rw * 0.18, rh * 0.24);
-    rctx.fillRect(rw * 0.14, rh * 0.22, rw * 0.20, rh * 0.24);
-    rctx.fillRect(rw * 0.40, rh * 0.18, rw * 0.22, rh * 0.24);
-    rctx.fillRect(rw * 0.68, rh * 0.28, rw * 0.22, rh * 0.26);
-
-    rctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
-    rctx.lineWidth = 6;
-    rctx.strokeRect(rw * 0.25, rh * 0.36, rw * 0.52, rh * 0.32);
 
     const enc = window.SimLab.DATA.encounters[state.activeEncounterIdx];
     const targetSec = enc ? window.SimLab.DATA.sectors[enc.targetSector] : null;
@@ -672,38 +535,26 @@ window.SimLab = window.SimLab || {};
     const py = (activeSecObj ? activeSecObj.y : state.player.y) * rh;
 
     if (targetSec) {
-      const tx = targetSec.x * rw;
-      const ty = targetSec.y * rh;
       rctx.strokeStyle = "#22d3ee";
       rctx.lineWidth = 2.5;
       rctx.beginPath();
       rctx.moveTo(px, py);
-      rctx.lineTo(tx, py);
-      rctx.lineTo(tx, ty);
+      rctx.lineTo(targetSec.x * rw, py);
+      rctx.lineTo(targetSec.x * rw, targetSec.y * rh);
       rctx.stroke();
     }
 
     Object.values(window.SimLab.DATA.sectors).forEach((sec) => {
-      const sx = sec.x * rw;
-      const sy = sec.y * rh;
       rctx.fillStyle = sec.color;
       rctx.beginPath();
-      rctx.arc(sx, sy, 4, 0, Math.PI * 2);
+      rctx.arc(sec.x * rw, sec.y * rh, 4, 0, Math.PI * 2);
       rctx.fill();
     });
 
-    rctx.save();
-    rctx.translate(px, py);
-    rctx.rotate(state.player.angle);
     rctx.fillStyle = "#ffffff";
     rctx.beginPath();
-    rctx.moveTo(6, 0);
-    rctx.lineTo(-4, -4);
-    rctx.lineTo(-2, 0);
-    rctx.lineTo(-4, 4);
-    rctx.closePath();
+    rctx.arc(px, py, 4, 0, Math.PI * 2);
     rctx.fill();
-    rctx.restore();
   }
 
   function loop(ts) {
@@ -718,11 +569,8 @@ window.SimLab = window.SimLab || {};
     const ch = window.innerHeight;
     const state = window.SimLab.State.get();
 
-    if (state.activeSector) {
-      drawInteriorSector(cw, ch, timeSec);
-    } else {
-      drawExteriorYard(cw, ch, timeSec);
-    }
+    if (state.activeSector) drawInteriorSector(cw, ch, timeSec);
+    else drawExteriorYard(cw, ch, timeSec);
 
     drawDoorTransitionOverlay(cw, ch);
     drawRadarMinimap();
@@ -740,11 +588,9 @@ window.SimLab = window.SimLab || {};
 
   window.SimLab.ParkEngine = {
     init,
-    getCoverRect,
     enterSector,
     exitSector,
     triggerPrimaryAction,
-    hasActionAvailable: () => Boolean(nearestSectorId || nearestInteriorAction),
-    getNearestSector: () => nearestSectorId
+    hasActionAvailable: () => Boolean(nearestSectorId || nearestInteriorAction)
   };
 })();
