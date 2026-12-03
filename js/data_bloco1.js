@@ -18,7 +18,6 @@ window.SimLab.DATA = {
     { id: "pareto_kit", icon: "📈", name: "Coletor OEE / Pareto", norm: "Análise de Paradas" }
   ],
 
-  /* Coordenadas das portas no Pátio + área caminhável e porta de saída de cada interior */
   sectors: {
     portaria: {
       id: "portaria",
@@ -28,9 +27,13 @@ window.SimLab.DATA = {
       y: 0.66,
       color: "#22d3ee",
       prompt: "Entrar pela porta da Portaria SST",
-      interiorSpawn: { x: 0.34, y: 0.74 },
-      interiorExit: { x: 0.24, y: 0.78 },
-      walkBounds: { minX: 0.18, maxX: 0.82, minY: 0.46, maxY: 0.85 }
+      interiorScale: 0.23,
+      interiorSpawn: { x: 0.34, y: 0.78 },
+      interiorExit: { x: 0.20, y: 0.82 },
+      walkBounds: { minX: 0.16, maxX: 0.84, minY: 0.54, maxY: 0.88 },
+      obstacles: [
+        { x: 0.50, y: 0.52, rx: 0.18, ry: 0.08 }
+      ]
     },
     prensa01: {
       id: "prensa01",
@@ -40,9 +43,15 @@ window.SimLab.DATA = {
       y: 0.32,
       color: "#f59e0b",
       prompt: "Entrar no Galpão — Prensa 01",
-      interiorSpawn: { x: 0.28, y: 0.74 },
-      interiorExit: { x: 0.18, y: 0.78 },
-      walkBounds: { minX: 0.14, maxX: 0.84, minY: 0.44, maxY: 0.86 }
+      interiorScale: 0.24,
+      interiorSpawn: { x: 0.42, y: 0.81 },
+      interiorExit: { x: 0.36, y: 0.86 },
+      walkBounds: { minX: 0.14, maxX: 0.88, minY: 0.50, maxY: 0.89 },
+      /* Colisores físicos: Prensa Hidráulica + Grade Amarela + Caçamba Azul de Peças */
+      obstacles: [
+        { x: 0.48, y: 0.50, rx: 0.20, ry: 0.14 },
+        { x: 0.20, y: 0.74, rx: 0.14, ry: 0.12 }
+      ]
     },
     almoxarifado: {
       id: "almoxarifado",
@@ -52,9 +61,13 @@ window.SimLab.DATA = {
       y: 0.36,
       color: "#38bdf8",
       prompt: "Entrar no Almoxarifado Central",
-      interiorSpawn: { x: 0.28, y: 0.74 },
-      interiorExit: { x: 0.18, y: 0.78 },
-      walkBounds: { minX: 0.14, maxX: 0.84, minY: 0.44, maxY: 0.86 }
+      interiorScale: 0.23,
+      interiorSpawn: { x: 0.32, y: 0.79 },
+      interiorExit: { x: 0.18, y: 0.83 },
+      walkBounds: { minX: 0.14, maxX: 0.85, minY: 0.52, maxY: 0.88 },
+      obstacles: [
+        { x: 0.50, y: 0.50, rx: 0.16, ry: 0.09 }
+      ]
     },
     kaizen: {
       id: "kaizen",
@@ -64,9 +77,13 @@ window.SimLab.DATA = {
       y: 0.44,
       color: "#10b981",
       prompt: "Entrar pela porta da Sala Kaizen",
-      interiorSpawn: { x: 0.28, y: 0.74 },
-      interiorExit: { x: 0.18, y: 0.78 },
-      walkBounds: { minX: 0.14, maxX: 0.84, minY: 0.46, maxY: 0.86 }
+      interiorScale: 0.23,
+      interiorSpawn: { x: 0.32, y: 0.79 },
+      interiorExit: { x: 0.18, y: 0.83 },
+      walkBounds: { minX: 0.14, maxX: 0.85, minY: 0.54, maxY: 0.88 },
+      obstacles: [
+        { x: 0.52, y: 0.62, rx: 0.17, ry: 0.09 }
+      ]
     }
   },
 

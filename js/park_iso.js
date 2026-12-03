@@ -50,6 +50,29 @@ window.SimLab = window.SimLab || {};
     }
   }
 
+  /* Mantém o personagem nos corredores caminháveis e fora das máquinas/caçambas */
+  function resolveWalkablePos(sec, nx, ny) {
+    const bounds = sec && sec.walkBounds ? sec.walkBounds : { minX: 0.14, maxX: 0.86, minY: 0.50, maxY: 0.88 };
+    let x = Math.max(bounds.minX, Math.min(bounds.maxX, nx));
+    let y = Math.max(bounds.minY, Math.min(bounds.maxY, ny));
+
+    if (sec && Array.isArray(sec.obstacles)) {
+      sec.obstacles.forEach((ob) => {
+        const dx = (x - ob.x) / ob.rx;
+        const dy = (y - ob.y) / ob.ry;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 1.0) {
+          const safeDist = Math.max(dist, 0.001);
+          x = ob.x + (dx / safeDist) * ob.rx;
+          y = ob.y + (dy / safeDist) * ob.ry;
+          x = Math.max(bounds.minX, Math.min(bounds.maxX, x));
+          y = Math.max(bounds.minY, Math.min(bounds.maxY, y));
+        }
+      });
+    }
+    return { x, y };
+  }
+
   function enterSector(sectorId) {
     const sec = window.SimLab.DATA.sectors[sectorId];
     if (!sec) return;
@@ -58,11 +81,12 @@ window.SimLab = window.SimLab || {};
       pendingEnterSectorId = null;
       window.SimLab.Labs.openSector(sectorId);
       const state = window.SimLab.State.get();
-      const spawn = sec.interiorSpawn || { x: 0.28, y: 0.74 };
-      state.player.x = spawn.x;
-      state.player.y = spawn.y;
-      state.player.targetX = spawn.x;
-      state.player.targetY = spawn.y;
+      const spawn = sec.interiorSpawn || { x: 0.36, y: 0.80 };
+      const safe = resolveWalkablePos(sec, spawn.x, spawn.y);
+      state.player.x = safe.x;
+      state.player.y = safe.y;
+      state.player.targetX = safe.x;
+      state.player.targetY = safe.y;
       state.player.angle = -0.35;
       window.SimLab.State.save();
     });
@@ -109,17 +133,16 @@ window.SimLab = window.SimLab || {};
         const img = window.SimLab.State.getAssetImage(state.activeSector);
         const drawerShift = rect.width > 900 ? 395 : 0;
         const vp = getCoverRect(rect.width, rect.height, img, drawerShift);
-        const bounds = sec && sec.walkBounds ? sec.walkBounds : { minX: 0.16, maxX: 0.84, minY: 0.45, maxY: 0.85 };
 
         if (window.SimLab.Labs && window.SimLab.Labs.getHotspots) {
           const hotspots = window.SimLab.Labs.getHotspots(state.activeSector);
           for (const hs of hotspots) {
             const hx = vp.x + hs.x * vp.w;
             const hy = vp.y + hs.y * vp.h;
-            if (Math.hypot(cx - hx, cy - hy) <= 36) {
-              const standY = Math.min(bounds.maxY, Math.max(bounds.minY, hs.y + 0.05));
-              state.player.targetX = hs.x;
-              state.player.targetY = standY;
+            if (Math.hypot(cx - hx, cy - hy) <= 38) {
+              const safe = resolveWalkablePos(sec, hs.x, hs.y + 0.12);
+              state.player.targetX = safe.x;
+              state.player.targetY = safe.y;
               pendingHotspotId = hs.id;
               return;
             }
@@ -129,17 +152,18 @@ window.SimLab = window.SimLab || {};
         if (sec && sec.interiorExit) {
           const ex = vp.x + sec.interiorExit.x * vp.w;
           const ey = vp.y + sec.interiorExit.y * vp.h;
-          if (Math.hypot(cx - ex, cy - ey) <= 42) {
+          if (Math.hypot(cx - ex, cy - ey) <= 44) {
             exitSector();
             return;
           }
         }
 
-        const nx = Math.max(bounds.minX, Math.min(bounds.maxX, (cx - vp.x) / vp.w));
-        const ny = Math.max(bounds.minY, Math.min(bounds.maxY, (cy - vp.y) / vp.h));
+        const rawX = (cx - vp.x) / vp.w;
+        const rawY = (cy - vp.y) / vp.h;
+        const safe = resolveWalkablePos(sec, rawX, rawY);
         pendingHotspotId = null;
-        state.player.targetX = nx;
-        state.player.targetY = ny;
+        state.player.targetX = safe.x;
+        state.player.targetY = safe.y;
         return;
       }
 
@@ -193,7 +217,7 @@ window.SimLab = window.SimLab || {};
     return { x, y, w, h };
   }
 
-  function movePlayer(dt, bounds, speed) {
+  function movePlayer(dt, sec, bounds, speed) {
     const state = window.SimLab.State.get();
     const p = state.player;
     let vx = 0;
@@ -210,22 +234,38 @@ window.SimLab = window.SimLab || {};
       const len = Math.hypot(vx, vy);
       vx /= len;
       vy /= len;
-      p.x = Math.max(bounds.minX, Math.min(bounds.maxX, p.x + vx * speed * dt));
-      p.y = Math.max(bounds.minY, Math.min(bounds.maxY, p.y + vy * speed * dt));
+      const nextX = p.x + vx * speed * dt;
+      const nextY = p.y + vy * speed * dt;
+      if (sec) {
+        const safe = resolveWalkablePos(sec, nextX, nextY);
+        p.x = safe.x;
+        p.y = safe.y;
+      } else {
+        p.x = Math.max(bounds.minX, Math.min(bounds.maxX, nextX));
+        p.y = Math.max(bounds.minY, Math.min(bounds.maxY, nextY));
+      }
       p.targetX = p.x;
       p.targetY = p.y;
       p.angle = Math.atan2(vy, vx);
-      p.walkCycle += dt * 11;
+      p.walkCycle += dt * 10.5;
     } else {
       const dx = p.targetX - p.x;
       const dy = p.targetY - p.y;
       const dist = Math.hypot(dx, dy);
       if (dist > 0.005) {
         const step = Math.min(dist, speed * dt);
-        p.x += (dx / dist) * step;
-        p.y += (dy / dist) * step;
+        const nextX = p.x + (dx / dist) * step;
+        const nextY = p.y + (dy / dist) * step;
+        if (sec) {
+          const safe = resolveWalkablePos(sec, nextX, nextY);
+          p.x = safe.x;
+          p.y = safe.y;
+        } else {
+          p.x = nextX;
+          p.y = nextY;
+        }
         p.angle = Math.atan2(dy, dx);
-        p.walkCycle += dt * 11;
+        p.walkCycle += dt * 10.5;
       } else {
         p.walkCycle = 0;
       }
@@ -242,13 +282,13 @@ window.SimLab = window.SimLab || {};
     if (state.activeSector) {
       nearestSectorId = null;
       const sec = window.SimLab.DATA.sectors[state.activeSector];
-      const bounds = sec && sec.walkBounds ? sec.walkBounds : { minX: 0.16, maxX: 0.84, minY: 0.45, maxY: 0.85 };
-      movePlayer(dt, bounds, 0.25);
+      const bounds = sec && sec.walkBounds ? sec.walkBounds : { minX: 0.14, maxX: 0.86, minY: 0.50, maxY: 0.88 };
+      movePlayer(dt, sec, bounds, 0.24);
 
       if (pendingHotspotId) {
         const hsList = window.SimLab.Labs.getHotspots(state.activeSector);
         const targetHs = hsList.find((h) => h.id === pendingHotspotId);
-        if (targetHs && Math.hypot(p.x - targetHs.x, p.y - targetHs.y) < 0.095) {
+        if (targetHs && Math.hypot(p.x - targetHs.x, p.y - targetHs.y) < 0.16) {
           const idToRun = pendingHotspotId;
           pendingHotspotId = null;
           window.SimLab.Labs.triggerHotspot(state.activeSector, idToRun);
@@ -258,14 +298,14 @@ window.SimLab = window.SimLab || {};
       let foundAction = null;
       if (sec && sec.interiorExit) {
         const dExit = Math.hypot(p.x - sec.interiorExit.x, p.y - sec.interiorExit.y);
-        if (dExit < 0.09) {
+        if (dExit < 0.11) {
           foundAction = { type: "exit", id: "exit", label: "Sair pela porta para o Pátio" };
         }
       }
 
       if (!foundAction && window.SimLab.Labs && window.SimLab.Labs.getHotspots) {
         const hotspots = window.SimLab.Labs.getHotspots(state.activeSector);
-        let minD = 0.095;
+        let minD = 0.16;
         hotspots.forEach((hs) => {
           const d = Math.hypot(p.x - hs.x, p.y - hs.y);
           if (d < minD) {
@@ -281,7 +321,7 @@ window.SimLab = window.SimLab || {};
     }
 
     nearestInteriorAction = null;
-    movePlayer(dt, { minX: 0.08, maxX: 0.92, minY: 0.14, maxY: 0.90 }, 0.22);
+    movePlayer(dt, null, { minX: 0.08, maxX: 0.92, minY: 0.14, maxY: 0.90 }, 0.22);
 
     if (pendingEnterSectorId) {
       const targetSec = window.SimLab.DATA.sectors[pendingEnterSectorId];
@@ -363,10 +403,10 @@ window.SimLab = window.SimLab || {};
     const dDest = Math.hypot(player.targetX - player.x, player.targetY - player.y);
     if (dDest <= 0.015) return;
     ctx.save();
-    ctx.strokeStyle = "rgba(34, 211, 238, 0.8)";
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = "rgba(34, 211, 238, 0.85)";
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.ellipse(destPos.x, destPos.y, 13, 6.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(destPos.x, destPos.y, 16, 7.5, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   }
@@ -457,7 +497,11 @@ window.SimLab = window.SimLab || {};
     });
 
     drawDestinationMarker(toScreen(state.player.targetX, state.player.targetY), state.player);
-    window.SimLab.AvatarRenderer.drawWorldCharacter(ctx, pPos.x, pPos.y, state, timeSec, 1.05);
+
+    /* Altura proporcional ao Pátio Aéreo + profundidade em Y */
+    const depthFactor = 0.78 + state.player.y * 0.42;
+    const charHeightPx = vp.h * 0.105 * depthFactor;
+    window.SimLab.AvatarRenderer.drawWorldCharacter(ctx, pPos.x, pPos.y, state, timeSec, charHeightPx);
   }
 
   function drawInteriorSector(cw, ch, timeSec) {
@@ -473,7 +517,7 @@ window.SimLab = window.SimLab || {};
 
     if (img) {
       ctx.drawImage(img, vp.x, vp.y, vp.w, vp.h);
-      ctx.fillStyle = "rgba(5, 8, 13, 0.14)";
+      ctx.fillStyle = "rgba(5, 8, 13, 0.10)";
       ctx.fillRect(0, 0, cw, ch);
     } else {
       drawYardFallback(cw, ch);
@@ -493,12 +537,12 @@ window.SimLab = window.SimLab || {};
       ctx.strokeStyle = isNearExit ? "#22d3ee" : "#f59e0b";
       ctx.lineWidth = isNearExit ? 3.5 : 2.2;
       ctx.beginPath();
-      ctx.ellipse(exitPos.x, exitPos.y, 32 + pulse * 4, 16 + pulse * 2, 0, 0, Math.PI * 2);
+      ctx.ellipse(exitPos.x, exitPos.y, 34 + pulse * 4, 17 + pulse * 2, 0, 0, Math.PI * 2);
       ctx.stroke();
 
       ctx.fillStyle = "rgba(245, 158, 11, 0.22)";
       ctx.beginPath();
-      ctx.ellipse(exitPos.x, exitPos.y, 24, 12, 0, 0, Math.PI * 2);
+      ctx.ellipse(exitPos.x, exitPos.y, 26, 13, 0, 0, Math.PI * 2);
       ctx.fill();
 
       const exitLabel = isNearExit ? "[E] SAIR P/ PÁTIO" : "PORTA • SAÍDA";
@@ -564,7 +608,12 @@ window.SimLab = window.SimLab || {};
 
     const pPos = toScreen(state.player.x, state.player.y);
     drawDestinationMarker(toScreen(state.player.targetX, state.player.targetY), state.player);
-    window.SimLab.AvatarRenderer.drawWorldCharacter(ctx, pPos.x, pPos.y, state, timeSec, 1.55);
+
+    /* Altura proporcional aos equipamentos da sala + perspectiva em Y */
+    const baseRatio = sec && sec.interiorScale ? sec.interiorScale : 0.23;
+    const depthFactor = 0.72 + state.player.y * 0.48;
+    const charHeightPx = vp.h * baseRatio * depthFactor;
+    window.SimLab.AvatarRenderer.drawWorldCharacter(ctx, pPos.x, pPos.y, state, timeSec, charHeightPx);
   }
 
   function drawDoorTransitionOverlay(cw, ch) {

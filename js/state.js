@@ -1,17 +1,17 @@
 window.SimLab = window.SimLab || {};
 
 (function () {
-  const STORAGE_KEY = "nortemetais_simlab_gta_v3";
+  const STORAGE_KEY = "nortemetais_simlab_gta_v4";
 
   const defaultState = () => ({
     squadName: "Squad Alpha",
     operatorName: "OP-01 • Aprendiz SENAI",
     avatar: {
-      gender: "female", // 'female' | 'male'
+      gender: "female",
       skinTone: "#dca37c",
-      hairStyle: "wavy", // 'wavy' | 'bun' | 'short' | 'curly' | 'fade'
+      hairStyle: "wavy",
       hairColor: "#1b1918",
-      outfitStyle: "harness", // 'harness' | 'coat' | 'polo' | 'overall'
+      outfitStyle: "harness",
       uniformColor: "#94a3b8",
       helmetColor: "#f97316",
       watch: true,
@@ -59,7 +59,7 @@ window.SimLab = window.SimLab || {};
       y: 0.62,
       targetX: 0.34,
       targetY: 0.62,
-      angle: 0,
+      angle: 0.6,
       walkCycle: 0
     }
   });
@@ -122,7 +122,7 @@ window.SimLab = window.SimLab || {};
   }
 
   /* =========================================================================
-     RENDERIZADOR DE RETRATO ESTILIZADO 3D/ILUSTRADO (ESTUDIO + HUD)
+     1. RETRATO 3D ILUSTRADO (ESTUDIO DE AVATAR + FOTO DO HUD)
      ========================================================================= */
   function drawPortrait(canvas, st) {
     if (!canvas) return;
@@ -148,7 +148,6 @@ window.SimLab = window.SimLab || {};
     ctx.save();
     ctx.scale(w / 240, h / 280);
 
-    /* Fundo atmosférico industrial com luz quente de fim de turno */
     const bgGrad = ctx.createLinearGradient(0, 0, 0, 280);
     bgGrad.addColorStop(0, "#f59e0b");
     bgGrad.addColorStop(0.45, "#78350f");
@@ -156,23 +155,16 @@ window.SimLab = window.SimLab || {};
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, 240, 280);
 
-    /* Silhueta de estruturas industriais desfocadas ao fundo */
     ctx.fillStyle = "rgba(15, 23, 42, 0.35)";
     ctx.fillRect(14, 35, 36, 245);
     ctx.fillRect(190, 28, 38, 252);
-    ctx.strokeStyle = "rgba(254, 243, 199, 0.22)";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(18, 45, 28, 180);
-    ctx.strokeRect(194, 38, 30, 190);
 
-    /* Luz radial atrás da cabeça */
     const halo = ctx.createRadialGradient(120, 95, 10, 120, 95, 115);
     halo.addColorStop(0, "rgba(254, 243, 199, 0.55)");
     halo.addColorStop(1, "rgba(254, 243, 199, 0)");
     ctx.fillStyle = halo;
     ctx.fillRect(0, 0, 240, 280);
 
-    /* Cabelo traseiro (longo ondulado ou cacheado) */
     if (av.hairStyle === "wavy" || av.hairStyle === "curly") {
       ctx.fillStyle = hair;
       ctx.beginPath();
@@ -189,7 +181,6 @@ window.SimLab = window.SimLab || {};
       ctx.fill();
     }
 
-    /* Braços na cintura (pose confiante) */
     const armGrad = ctx.createLinearGradient(45, 165, 195, 245);
     armGrad.addColorStop(0, skinHighlight);
     armGrad.addColorStop(0.6, skin);
@@ -199,21 +190,15 @@ window.SimLab = window.SimLab || {};
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
-    /* Braço esquerdo */
     ctx.beginPath();
     ctx.moveTo(76, 168);
     ctx.lineTo(44, 212);
     ctx.lineTo(78, 246);
-    ctx.stroke();
-
-    /* Braço direito */
-    ctx.beginPath();
     ctx.moveTo(164, 168);
     ctx.lineTo(196, 212);
     ctx.lineTo(162, 246);
     ctx.stroke();
 
-    /* Luvas NR-6 nas mãos se equipadas */
     if (st.equippedEpis && st.equippedEpis.luvas) {
       ctx.fillStyle = "#f59e0b";
       ctx.beginPath();
@@ -222,7 +207,6 @@ window.SimLab = window.SimLab || {};
       ctx.fill();
     }
 
-    /* Relógio / Smartwatch no pulso direito */
     if (av.watch) {
       ctx.save();
       ctx.translate(177, 231);
@@ -236,7 +220,6 @@ window.SimLab = window.SimLab || {};
       ctx.restore();
     }
 
-    /* Pescoço com sombra sob o queixo */
     const neckW = isFemale ? 22 : 28;
     ctx.fillStyle = skin;
     ctx.beginPath();
@@ -247,7 +230,6 @@ window.SimLab = window.SimLab || {};
     ctx.ellipse(120, 134, neckW * 0.52, 8, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    /* Tronco / Roupa Industrial */
     const shoulderW = isFemale ? 92 : 108;
     const waistW = isFemale ? 68 : 88;
     const torsoGrad = ctx.createLinearGradient(120 - shoulderW / 2, 152, 120 + shoulderW / 2, 275);
@@ -266,21 +248,18 @@ window.SimLab = window.SimLab || {};
     ctx.closePath();
     ctx.fill();
 
-    /* Mangas curtas / Jaleco */
     ctx.fillStyle = cloth;
     ctx.beginPath();
     ctx.ellipse(74, 170, 16, 13, -0.5, 0, Math.PI * 2);
     ctx.ellipse(166, 170, 16, 13, 0.5, 0, Math.PI * 2);
     ctx.fill();
 
-    /* Gola da camiseta */
     ctx.strokeStyle = clothDark;
     ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.arc(120, 156, 20, 0.15 * Math.PI, 0.85 * Math.PI);
     ctx.stroke();
 
-    /* Suspensório técnico de couro/lona (estilo referência) */
     if (av.outfitStyle === "harness" || av.outfitStyle === "overall") {
       ctx.fillStyle = "#9a4e26";
       ctx.strokeStyle = "#5c2b12";
@@ -290,14 +269,11 @@ window.SimLab = window.SimLab || {};
       ctx.roundRect(143, 153, 13, 102, 4);
       ctx.fill();
       ctx.stroke();
-
-      /* Presilhas metálicas no suspensório */
       ctx.fillStyle = "#475569";
       ctx.fillRect(83, 174, 15, 7);
       ctx.fillRect(142, 174, 15, 7);
     }
 
-    /* Colete refletivo opcional */
     if (av.vest || (st.equippedEpis && Object.values(st.equippedEpis).filter(Boolean).length >= 4)) {
       ctx.fillStyle = "rgba(132, 204, 22, 0.88)";
       ctx.fillRect(120 - waistW / 2, 176, waistW, 74);
@@ -306,7 +282,6 @@ window.SimLab = window.SimLab || {};
       ctx.fillRect(120 - waistW / 2, 222, waistW, 7);
     }
 
-    /* Crachá SENAI / NorteMetais */
     if (av.badge) {
       ctx.fillStyle = "#f8fafc";
       ctx.strokeStyle = "#334155";
@@ -319,20 +294,15 @@ window.SimLab = window.SimLab || {};
       ctx.fillRect(131, 184, 16, 6);
     }
 
-    /* Cinto de Ferramentas com Fivela Metálica */
     if (av.toolBelt) {
       ctx.fillStyle = "#9a4e26";
       ctx.beginPath();
       ctx.roundRect(120 - waistW / 2 - 4, 246, waistW + 8, 18, 6);
       ctx.fill();
-
-      /* Bolso lateral de ferramentas */
       ctx.fillStyle = "#7c3a18";
       ctx.beginPath();
       ctx.roundRect(120 + waistW / 2 - 14, 250, 22, 28, 5);
       ctx.fill();
-
-      /* Fivela central */
       ctx.fillStyle = "#64748b";
       ctx.strokeStyle = "#cbd5e1";
       ctx.lineWidth = 1.5;
@@ -342,20 +312,17 @@ window.SimLab = window.SimLab || {};
       ctx.stroke();
     }
 
-    /* ===== ROSTO VOLUMÉTRICO 3D ===== */
     const faceGrad = ctx.createRadialGradient(112, 88, 8, 120, 96, 46);
     faceGrad.addColorStop(0, skinHighlight);
     faceGrad.addColorStop(0.65, skin);
     faceGrad.addColorStop(1, skinShadow);
 
-    /* Orelhas */
     ctx.fillStyle = skinShadow;
     ctx.beginPath();
     ctx.ellipse(81, 98, 6, 10, -0.15, 0, Math.PI * 2);
     ctx.ellipse(159, 98, 6, 10, 0.15, 0, Math.PI * 2);
     ctx.fill();
 
-    /* Formato do rosto */
     ctx.fillStyle = faceGrad;
     ctx.beginPath();
     ctx.moveTo(84, 78);
@@ -365,38 +332,23 @@ window.SimLab = window.SimLab || {};
     ctx.closePath();
     ctx.fill();
 
-    /* Rubor suave nas bochechas */
-    ctx.fillStyle = isFemale ? "rgba(244, 63, 94, 0.16)" : "rgba(234, 88, 12, 0.10)";
-    ctx.beginPath();
-    ctx.ellipse(98, 106, 9, 5, 0, 0, Math.PI * 2);
-    ctx.ellipse(142, 106, 9, 5, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    /* Olhos expressivos */
     const drawEye = (ex) => {
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
       ctx.ellipse(ex, 94, 8.5, isFemale ? 6.5 : 5.5, 0, 0, Math.PI * 2);
       ctx.fill();
-
-      /* Íris castanha com profundidade */
       ctx.fillStyle = "#78350f";
       ctx.beginPath();
       ctx.arc(ex, 94.5, 4.6, 0, Math.PI * 2);
       ctx.fill();
-
-      /* Pupila + Brilho especular */
       ctx.fillStyle = "#0f172a";
       ctx.beginPath();
       ctx.arc(ex, 94.5, 2.3, 0, Math.PI * 2);
       ctx.fill();
-
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
       ctx.arc(ex - 1.6, 92.8, 1.5, 0, Math.PI * 2);
       ctx.fill();
-
-      /* Cílios / Pálpebra */
       ctx.strokeStyle = "#1c1917";
       ctx.lineWidth = isFemale ? 2.2 : 1.6;
       ctx.beginPath();
@@ -407,7 +359,6 @@ window.SimLab = window.SimLab || {};
     drawEye(102);
     drawEye(138);
 
-    /* Sobrancelhas */
     ctx.strokeStyle = hair;
     ctx.lineWidth = isFemale ? 2.8 : 3.6;
     ctx.lineCap = "round";
@@ -418,24 +369,17 @@ window.SimLab = window.SimLab || {};
     ctx.quadraticCurveTo(138, 80, 148, 84);
     ctx.stroke();
 
-    /* Nariz sombreado */
     ctx.fillStyle = skinShadow;
     ctx.beginPath();
     ctx.ellipse(120, 105, 4.5, 3, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = skinHighlight;
-    ctx.beginPath();
-    ctx.arc(119, 103.5, 2, 0, Math.PI * 2);
-    ctx.fill();
 
-    /* Sorriso confiante */
     ctx.strokeStyle = isFemale ? "#9f1239" : "#7c2d12";
     ctx.lineWidth = 2.4;
     ctx.beginPath();
     ctx.arc(120, 113, 11, 0.16 * Math.PI, 0.84 * Math.PI);
     ctx.stroke();
 
-    /* Óculos de Segurança NR-6 */
     if (st.equippedEpis && st.equippedEpis.oculos) {
       ctx.fillStyle = "rgba(56, 189, 248, 0.35)";
       ctx.strokeStyle = "#0f172a";
@@ -444,16 +388,8 @@ window.SimLab = window.SimLab || {};
       ctx.roundRect(87, 85, 66, 19, 6);
       ctx.fill();
       ctx.stroke();
-
-      ctx.strokeStyle = "rgba(255,255,255,0.6)";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(94, 89);
-      ctx.lineTo(106, 99);
-      ctx.stroke();
     }
 
-    /* Franja / Cabelo frontal */
     ctx.fillStyle = hair;
     ctx.beginPath();
     ctx.moveTo(81, 84);
@@ -464,14 +400,6 @@ window.SimLab = window.SimLab || {};
     ctx.closePath();
     ctx.fill();
 
-    ctx.strokeStyle = hairLight;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(92, 72);
-    ctx.quadraticCurveTo(112, 64, 134, 70);
-    ctx.stroke();
-
-    /* Abafador Auricular NR-6 */
     if (st.equippedEpis && st.equippedEpis.auricular) {
       ctx.fillStyle = "#dc2626";
       ctx.strokeStyle = "#0f172a";
@@ -483,7 +411,6 @@ window.SimLab = window.SimLab || {};
       ctx.stroke();
     }
 
-    /* ===== CAPACETE DE ENGENHARIA 3D COM NERVURA CENTRAL (ESTILO REFERÊNCIA) ===== */
     const showHelmet = !st.equippedEpis || st.equippedEpis.capacete !== false;
     if (showHelmet) {
       const hGrad = ctx.createLinearGradient(74, 24, 166, 74);
@@ -491,7 +418,6 @@ window.SimLab = window.SimLab || {};
       hGrad.addColorStop(0.5, helmet);
       hGrad.addColorStop(1, helmetDark);
 
-      /* Casco principal */
       ctx.fillStyle = hGrad;
       ctx.strokeStyle = helmetDark;
       ctx.lineWidth = 1.5;
@@ -502,13 +428,11 @@ window.SimLab = window.SimLab || {};
       ctx.fill();
       ctx.stroke();
 
-      /* Nervura central elevada (igual ao capacete da imagem) */
       ctx.fillStyle = helmetLight;
       ctx.beginPath();
       ctx.roundRect(112, 26, 16, 40, 6);
       ctx.fill();
 
-      /* Aba frontal curva */
       ctx.fillStyle = helmetDark;
       ctx.beginPath();
       ctx.ellipse(120, 69, 48, 7, 0, 0, Math.PI * 2);
@@ -524,231 +448,417 @@ window.SimLab = window.SimLab || {};
   }
 
   /* =========================================================================
-     RENDERIZADOR DO AVATAR 2.5D CAMINHANDO NO PÁTIO E NOS SETORES
+     2. PERSONAGEM GTA ISOMÉTRICO REALISTA (PROPORÇÃO 1:7.5 + FRENTE/COSTAS)
      ========================================================================= */
-  function drawWorldCharacter(ctx, x, y, st, timeSec, scale) {
-    const s = scale || 1.0;
+  function drawLimbSegment(ctx, x1, y1, x2, y2, w1, w2, fill, outline) {
+    const angle = Math.atan2(y2 - y1, x2 - x1);
+    const nx = -Math.sin(angle);
+    const ny = Math.cos(angle);
+
+    ctx.fillStyle = fill;
+    ctx.strokeStyle = outline || "rgba(9, 13, 20, 0.78)";
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(x1 + nx * w1, y1 + ny * w1);
+    ctx.lineTo(x2 + nx * w2, y2 + ny * w2);
+    ctx.arc(x2, y2, w2, angle + Math.PI * 0.5, angle - Math.PI * 0.5, true);
+    ctx.lineTo(x1 - nx * w1, y1 - ny * w1);
+    ctx.arc(x1, y1, w1, angle - Math.PI * 0.5, angle + Math.PI * 0.5, true);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  function drawWorldCharacter(ctx, x, y, st, timeSec, targetHeightPx) {
+    /* Base canônica = 160px de altura, escalada dinamicamente para targetHeightPx */
+    const H = targetHeightPx || 140;
+    const scale = H / 160;
+
     const av = st.avatar || defaultState().avatar;
     const isFemale = av.gender === "female";
 
     const walking = st.player.walkCycle > 0;
-    const stride = walking ? Math.sin(st.player.walkCycle) : 0;
-    const bob = walking ? Math.abs(Math.cos(st.player.walkCycle)) * 2.5 : 0;
-    const facingLeft = Math.cos(st.player.angle) < -0.15;
-    const dir = facingLeft ? -1 : 1;
+    const phase = walking ? st.player.walkCycle : 0;
+    const stride = walking ? Math.sin(phase) : 0;
+    const bob = walking ? Math.abs(Math.cos(phase)) * 3.2 : Math.sin(timeSec * 2.2) * 0.8;
+
+    const cosA = Math.cos(st.player.angle);
+    const sinA = Math.sin(st.player.angle);
+    const dir = cosA < -0.12 ? -1 : 1; // -1 esquerda, +1 direita
+    const facingAway = sinA < -0.22; // true = caminhando para o fundo (mostra costas)
 
     const skin = av.skinTone || "#dca37c";
-    const skinDark = shadeHex(skin, -28);
+    const skinDark = shadeHex(skin, -30);
+    const skinLight = shadeHex(skin, 18);
     const hair = av.hairColor || "#1b1918";
+    const hairLight = shadeHex(hair, 28);
     const cloth = av.uniformColor || "#94a3b8";
-    const clothDark = shadeHex(cloth, -34);
-    const clothLight = shadeHex(cloth, 24);
+    const clothDark = shadeHex(cloth, -36);
+    const clothLight = shadeHex(cloth, 26);
     const helmet = av.helmetColor || "#f97316";
-    const helmetDark = shadeHex(helmet, -36);
+    const helmetDark = shadeHex(helmet, -38);
+    const helmetLight = shadeHex(helmet, 34);
+    const pants = av.outfitStyle === "overall" ? clothDark : "#1e293b";
+    const pantsDark = shadeHex(pants, -22);
+    const outline = "rgba(8, 12, 18, 0.82)";
 
     ctx.save();
     ctx.translate(x, y);
-    ctx.scale(s, s);
+    ctx.scale(scale, scale);
 
-    /* Sombra realista de contato no chão */
-    const sh = ctx.createRadialGradient(0, 2, 2, 0, 2, 20);
-    sh.addColorStop(0, "rgba(0,0,0,0.62)");
-    sh.addColorStop(1, "rgba(0,0,0,0)");
+    /* Sombra realista projetada no piso industrial (estilo GTA) */
+    const sh = ctx.createRadialGradient(0, 2, 3, 0, 2, 34);
+    sh.addColorStop(0, "rgba(0, 0, 0, 0.65)");
+    sh.addColorStop(0.6, "rgba(0, 0, 0, 0.28)");
+    sh.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = sh;
     ctx.beginPath();
-    ctx.ellipse(0, 2, 20, 9, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 2, 34, 13, 0, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.translate(0, -bob);
 
-    /* Cabelo longo ondulado atrás das costas */
-    if (av.hairStyle === "wavy" || av.hairStyle === "curly") {
-      ctx.fillStyle = hair;
+    /* ===== 1. PERNAS VOLUMÉTRICAS (COXA + PANTURRILHA + BOTINA) ===== */
+    const drawLeg = (hipX, swing, isBackLeg) => {
+      const hipY = -74;
+      const footX = hipX + swing * 15 * dir;
+      const footY = -Math.max(0, -swing * 6.5);
+      const kneeX = (hipX + footX) * 0.5 + (facingAway ? -2.5 : 4.2) * dir;
+      const kneeY = -41 + footY * 0.35;
+
+      const legColor = isBackLeg ? pantsDark : pants;
+      const thighW = isFemale ? 6.4 : 7.4;
+      const calfW = isFemale ? 5.0 : 5.8;
+
+      /* Coxa */
+      drawLimbSegment(ctx, hipX, hipY, kneeX, kneeY, thighW, calfW + 0.6, legColor, outline);
+      /* Canela / Calça */
+      drawLimbSegment(ctx, kneeX, kneeY, footX, footY - 8, calfW, 4.6, legColor, outline);
+
+      /* Botina Industrial com Solado e Biqueira */
+      const bootFill = st.equippedEpis.botina ? "#111827" : "#334155";
+      ctx.save();
+      ctx.translate(footX, footY);
+      ctx.fillStyle = bootFill;
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 1.3;
       ctx.beginPath();
-      ctx.ellipse(-4.5 * dir, -43, 6.5, 11, 0.15 * dir, 0, Math.PI * 2);
+      if (dir > 0) {
+        ctx.moveTo(-5, -10);
+        ctx.lineTo(4, -10);
+        ctx.quadraticCurveTo(13, -9, 14, -3);
+        ctx.lineTo(14, 0);
+        ctx.lineTo(-6, 0);
+      } else {
+        ctx.moveTo(5, -10);
+        ctx.lineTo(-4, -10);
+        ctx.quadraticCurveTo(-13, -9, -14, -3);
+        ctx.lineTo(-14, 0);
+        ctx.lineTo(6, 0);
+      }
+      ctx.closePath();
       ctx.fill();
-    }
-
-    /* Pernas com calça operacional + botinas */
-    const pantsColor = av.outfitStyle === "overall" ? clothDark : "#1e293b";
-    const drawLeg = (hipX, swing) => {
-      const footX = hipX + swing * 7.5 * dir;
-      const footY = -Math.max(0, -swing * 3.5);
-      const kneeX = (hipX + footX) * 0.5 + 2.4 * dir;
-      const kneeY = -12 + footY * 0.4;
-
-      ctx.strokeStyle = pantsColor;
-      ctx.lineWidth = isFemale ? 4.8 : 5.6;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(hipX, -22);
-      ctx.lineTo(kneeX, kneeY);
-      ctx.lineTo(footX, footY - 3);
       ctx.stroke();
 
-      /* Botina */
-      ctx.fillStyle = st.equippedEpis.botina ? "#0f172a" : "#334155";
-      ctx.beginPath();
-      ctx.roundRect(footX - 3.5, footY - 4.8, 9, 5.2, 2);
-      ctx.fill();
+      /* Solado tratorado */
+      ctx.fillStyle = "#090d14";
+      ctx.fillRect(dir > 0 ? -6 : -14, -2.2, 20, 2.4);
+
+      /* Detalhe refletivo da biqueira NR-6 */
       if (st.equippedEpis.botina) {
         ctx.fillStyle = "#f59e0b";
-        ctx.fillRect(footX + (dir > 0 ? 3 : -3.5), footY - 3.8, 2.5, 3);
+        ctx.fillRect(dir > 0 ? 7 : -11, -6.5, 4.5, 3);
       }
+      ctx.restore();
     };
 
-    drawLeg(-3.2 * dir, -stride);
-    drawLeg(3.2 * dir, stride);
+    drawLeg(-5.2 * dir, -stride, true);
+    drawLeg(5.2 * dir, stride, false);
 
-    /* Braço de trás */
-    const drawArm = (shoulderX, swing, isFront) => {
-      const handX = shoulderX - swing * 7.2 * dir;
-      const handY = -22 - Math.abs(swing) * 1.5;
-      const elbowX = (shoulderX + handX) * 0.5 - 2 * dir;
-      const elbowY = -31;
+    /* ===== 2. BRAÇO DE TRÁS ===== */
+    const drawArm = (shoulderX, swing, isFrontArm) => {
+      const shoulderY = -124;
+      const handX = shoulderX - swing * 15 * dir;
+      const handY = -78 - Math.abs(swing) * 3.5;
+      const elbowX = (shoulderX + handX) * 0.5 - (facingAway ? -3 : 4) * dir;
+      const elbowY = -101;
 
-      /* Manga curta + antebraço */
-      ctx.strokeStyle = skin;
-      ctx.lineWidth = isFemale ? 3.8 : 4.5;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(shoulderX, -39);
-      ctx.lineTo(elbowX, elbowY);
-      ctx.lineTo(handX, handY);
-      ctx.stroke();
+      const bicepW = isFemale ? 4.4 : 5.4;
+      const forearmW = isFemale ? 3.6 : 4.4;
+      const armSkin = isFrontArm ? skin : skinDark;
+      const sleeveFill = isFrontArm ? clothLight : clothDark;
 
-      /* Manga da camisa */
-      ctx.strokeStyle = clothLight;
-      ctx.lineWidth = isFemale ? 4.6 : 5.4;
-      ctx.beginPath();
-      ctx.moveTo(shoulderX, -39);
-      ctx.lineTo((shoulderX + elbowX) * 0.55, ( -39 + elbowY) * 0.55);
-      ctx.stroke();
+      /* Antebraço */
+      drawLimbSegment(ctx, elbowX, elbowY, handX, handY, forearmW, 3.2, armSkin, outline);
 
-      /* Smartwatch no pulso da frente */
-      if (isFront && av.watch) {
+      /* Bíceps + Manga da camisa */
+      const midX = (shoulderX + elbowX) * 0.55;
+      const midY = (shoulderY + elbowY) * 0.55;
+      drawLimbSegment(ctx, midX, midY, elbowX, elbowY, bicepW - 0.3, forearmW, armSkin, outline);
+      drawLimbSegment(ctx, shoulderX, shoulderY, midX, midY, bicepW + 1.0, bicepW + 0.4, sleeveFill, outline);
+
+      /* Smartwatch */
+      if (isFrontArm && av.watch) {
         ctx.fillStyle = "#0f172a";
-        ctx.fillRect(handX - 2, handY - 3.5, 4, 2.5);
+        ctx.beginPath();
+        ctx.arc(handX, handY - 4, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#38bdf8";
+        ctx.fillRect(handX - 1.8, handY - 5.2, 3.6, 2.4);
       }
 
-      /* Mão / Luva */
-      ctx.fillStyle = st.equippedEpis.luvas ? "#f59e0b" : skin;
+      /* Mão / Luva NR-6 */
+      ctx.fillStyle = st.equippedEpis.luvas ? "#f59e0b" : armSkin;
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.arc(handX, handY, 2.8, 0, Math.PI * 2);
+      ctx.ellipse(handX, handY + 2, 4.2, 5.2, 0.15 * dir, 0, Math.PI * 2);
       ctx.fill();
+      ctx.stroke();
     };
 
-    drawArm(-7.2 * dir, stride, false);
+    drawArm(-13 * dir, stride, false);
 
-    /* Tronco com silhueta ajustada ao sexo */
-    const topW = isFemale ? 15 : 18;
-    const botW = isFemale ? 13 : 16;
-    const tGrad = ctx.createLinearGradient(-9, -42, 9, -21);
-    tGrad.addColorStop(0, clothLight);
-    tGrad.addColorStop(1, clothDark);
-    ctx.fillStyle = tGrad;
+    /* ===== 3. TRONCO ANATÔMICO (OMBRO, CINTURA, QUADRIL) ===== */
+    const shoulderHalf = isFemale ? 14.5 : 17.5;
+    const waistHalf = isFemale ? 10.5 : 13.5;
+    const hipHalf = isFemale ? 13.0 : 14.2;
+
+    const torsoGrad = ctx.createLinearGradient(-shoulderHalf, -128, shoulderHalf, -72);
+    torsoGrad.addColorStop(0, clothLight);
+    torsoGrad.addColorStop(0.55, cloth);
+    torsoGrad.addColorStop(1, clothDark);
+
+    ctx.fillStyle = torsoGrad;
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.moveTo(-topW / 2, -42);
-    ctx.lineTo(topW / 2, -42);
-    ctx.lineTo(botW / 2, -21);
-    ctx.lineTo(-botW / 2, -21);
+    ctx.moveTo(-shoulderHalf, -126);
+    ctx.quadraticCurveTo(0, -131, shoulderHalf, -126);
+    ctx.lineTo(waistHalf, -94);
+    ctx.lineTo(hipHalf, -72);
+    ctx.lineTo(-hipHalf, -72);
+    ctx.lineTo(-waistHalf, -94);
     ctx.closePath();
     ctx.fill();
+    ctx.stroke();
 
-    /* Suspensório de ferramentas */
+    /* Suspensório técnico (frente ou costas) */
     if (av.outfitStyle === "harness" || av.outfitStyle === "overall") {
       ctx.fillStyle = "#9a4e26";
-      ctx.fillRect(-5.5, -42, 2.4, 20);
-      ctx.fillRect(3.1, -42, 2.4, 20);
-    }
-
-    /* Colete refletivo */
-    if (av.vest || window.SimLab.State.getEpiCount() >= 4) {
-      ctx.fillStyle = "#84cc16";
-      ctx.fillRect(-botW / 2, -39, botW, 17);
-      ctx.fillStyle = "#f1f5f9";
-      ctx.fillRect(-botW / 2, -33, botW, 2);
-      ctx.fillRect(-botW / 2, -27, botW, 2);
-    }
-
-    /* Cinto de ferramentas */
-    if (av.toolBelt) {
-      ctx.fillStyle = "#9a4e26";
-      ctx.fillRect(-botW / 2 - 1, -23, botW + 2, 3.2);
-      ctx.fillStyle = "#cbd5e1";
-      ctx.fillRect(1.5 * dir - 1.5, -23.2, 3, 3.6);
-    }
-
-    /* Pescoço e Cabeça */
-    ctx.fillStyle = skinDark;
-    ctx.fillRect(-2.2, -45, 4.4, 4);
-
-    const hGrad = ctx.createRadialGradient(-2 * dir, -52, 1, 0, -50, 8);
-    hGrad.addColorStop(0, skin);
-    hGrad.addColorStop(1, skinDark);
-    ctx.fillStyle = hGrad;
-    ctx.beginPath();
-    ctx.arc(0, -51, 7.2, 0, Math.PI * 2);
-    ctx.fill();
-
-    /* Coque preso */
-    if (av.hairStyle === "bun") {
-      ctx.fillStyle = hair;
-      ctx.beginPath();
-      ctx.arc(-7.6 * dir, -52, 3.4, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    /* Franja / Cabelo frontal */
-    ctx.fillStyle = hair;
-    ctx.beginPath();
-    ctx.arc(0, -52.5, 7.3, Math.PI * 0.95, Math.PI * 2.05);
-    ctx.fill();
-
-    /* Olho */
-    ctx.fillStyle = "#0f172a";
-    ctx.beginPath();
-    ctx.arc(3.6 * dir, -51, 1.15, 0, Math.PI * 2);
-    ctx.fill();
-
-    /* Óculos NR-6 */
-    if (st.equippedEpis.oculos) {
-      ctx.fillStyle = "rgba(56, 189, 248, 0.85)";
-      ctx.fillRect(dir > 0 ? -1 : -6.5, -53, 8, 3.2);
-    }
-
-    /* Abafador NR-6 */
-    if (st.equippedEpis.auricular) {
-      ctx.fillStyle = "#dc2626";
-      ctx.beginPath();
-      ctx.roundRect(-2.5, -53.5, 4.5, 5.5, 1.5);
-      ctx.fill();
-    }
-
-    /* Capacete 3D com nervura */
-    if (st.equippedEpis.capacete) {
-      ctx.fillStyle = helmet;
-      ctx.strokeStyle = helmetDark;
+      ctx.strokeStyle = "#451a03";
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.arc(0, -54, 8, Math.PI, 0);
-      ctx.lineTo(dir > 0 ? 11 : 8, -53.2);
-      ctx.lineTo(dir > 0 ? -8 : -11, -53.2);
+      ctx.roundRect(-9.5, -127, 4.2, 53, 1.5);
+      ctx.roundRect(5.3, -127, 4.2, 53, 1.5);
+      ctx.fill();
+      ctx.stroke();
+
+      if (facingAway) {
+        /* Cruzamento traseiro do suspensório */
+        ctx.fillRect(-7, -106, 14, 4);
+      }
+    }
+
+    /* Colete Refletivo de Alta Visibilidade */
+    if (av.vest || window.SimLab.State.getEpiCount() >= 4) {
+      ctx.fillStyle = "rgba(132, 204, 22, 0.92)";
+      ctx.beginPath();
+      ctx.moveTo(-shoulderHalf + 2, -124);
+      ctx.lineTo(shoulderHalf - 2, -124);
+      ctx.lineTo(waistHalf + 1, -76);
+      ctx.lineTo(-waistHalf - 1, -76);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#f1f5f9";
+      ctx.fillRect(-waistHalf, -106, waistHalf * 2, 3.2);
+      ctx.fillRect(-waistHalf, -94, waistHalf * 2, 3.2);
+    }
+
+    /* Crachá no peito (apenas de frente) */
+    if (!facingAway && av.badge) {
+      ctx.fillStyle = "#f8fafc";
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = 0.9;
+      ctx.fillRect(4 * dir - 2, -114, 5, 7);
+      ctx.strokeRect(4 * dir - 2, -114, 5, 7);
+      ctx.fillStyle = "#0284c7";
+      ctx.fillRect(4 * dir - 2, -114, 5, 2);
+    }
+
+    /* Cinto de Ferramentas com Fivela ou Bolsas Traseiras */
+    if (av.toolBelt) {
+      ctx.fillStyle = "#854d0e";
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(-hipHalf - 0.5, -77, (hipHalf + 0.5) * 2, 6.5, 2);
+      ctx.fill();
+      ctx.stroke();
+
+      if (!facingAway) {
+        ctx.fillStyle = "#cbd5e1";
+        ctx.fillRect(2.5 * dir - 2.5, -77.5, 5, 7.2);
+      } else {
+        ctx.fillStyle = "#713f12";
+        ctx.fillRect(-9, -76, 6, 9);
+        ctx.fillRect(3, -76, 6, 9);
+      }
+    }
+
+    /* ===== 4. PESCOÇO & CABEÇA PROPORCIONAL (1:7.5) ===== */
+    const neckW = isFemale ? 6.2 : 7.8;
+    ctx.fillStyle = skinDark;
+    ctx.fillRect(-neckW / 2, -135, neckW, 9);
+
+    /* Cabelo longo atrás das costas (quando longo ondulado ou cacheado) */
+    if (av.hairStyle === "wavy" || av.hairStyle === "curly") {
+      ctx.fillStyle = hair;
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      if (facingAway) {
+        ctx.moveTo(-11, -148);
+        ctx.quadraticCurveTo(-14, -124, -9, -110);
+        ctx.quadraticCurveTo(0, -106, 9, -110);
+        ctx.quadraticCurveTo(14, -124, 11, -148);
+      } else {
+        ctx.ellipse(-5.5 * dir, -133, 7.5, 15, 0.14 * dir, 0, Math.PI * 2);
+      }
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
     }
 
-    /* Braço da frente */
-    drawArm(7.2 * dir, -stride, true);
+    /* Crânio / Rosto */
+    const headGrad = ctx.createRadialGradient(-3 * dir, -147, 2, 0, -144, 12);
+    headGrad.addColorStop(0, skinLight);
+    headGrad.addColorStop(0.65, skin);
+    headGrad.addColorStop(1, skinDark);
 
-    /* Seta tática acima do jogador */
+    ctx.fillStyle = headGrad;
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.ellipse(0, -144, 9.6, 11.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    if (facingAway) {
+      /* Cabelo cobrindo a nuca quando está de costas */
+      ctx.fillStyle = hair;
+      ctx.beginPath();
+      ctx.arc(0, -145, 9.8, Math.PI * 0.85, Math.PI * 2.15);
+      ctx.lineTo(7, -134);
+      ctx.lineTo(-7, -134);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      /* Olho, sobrancelha e nariz na direção do olhar */
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.ellipse(4.8 * dir, -144, 2.2, 1.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.arc(5.2 * dir, -144, 1.25, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = hair;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(2.8 * dir, -147);
+      ctx.lineTo(6.8 * dir, -146.5);
+      ctx.stroke();
+
+      /* Franja / Cabelo frontal */
+      ctx.fillStyle = hair;
+      ctx.beginPath();
+      ctx.arc(0, -146, 9.8, Math.PI * 0.92, Math.PI * 2.08);
+      ctx.fill();
+
+      /* Óculos de Proteção NR-6 */
+      if (st.equippedEpis.oculos) {
+        ctx.fillStyle = "rgba(56, 189, 248, 0.72)";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.roundRect(dir > 0 ? 0.5 : -8.5, -146.5, 8.5, 4.2, 1.5);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    /* Coque preso na nuca */
+    if (av.hairStyle === "bun") {
+      ctx.fillStyle = hair;
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.arc(facingAway ? 0 : -9.8 * dir, -146, 4.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    /* Abafador Auricular NR-6 / NR-15 */
+    if (st.equippedEpis.auricular) {
+      ctx.fillStyle = "#dc2626";
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 1.2;
+      if (facingAway) {
+        ctx.beginPath();
+        ctx.roundRect(-11.5, -148, 3.8, 7.5, 1.5);
+        ctx.roundRect(7.7, -148, 3.8, 7.5, 1.5);
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.roundRect(-2.5 * dir - 2.5, -148, 5.2, 7.5, 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    /* Capacete de Segurança 3D com Nervura Central */
+    if (st.equippedEpis.capacete) {
+      const hGrad = ctx.createLinearGradient(-10, -158, 10, -147);
+      hGrad.addColorStop(0, helmetLight);
+      hGrad.addColorStop(0.55, helmet);
+      hGrad.addColorStop(1, helmetDark);
+
+      ctx.fillStyle = hGrad;
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.arc(0, -148, 10.6, Math.PI, 0);
+      if (facingAway) {
+        ctx.lineTo(11.5, -147);
+        ctx.lineTo(-11.5, -147);
+      } else {
+        ctx.lineTo(dir > 0 ? 14.5 : 10.5, -147);
+        ctx.lineTo(dir > 0 ? -10.5 : -14.5, -147);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      /* Nervura superior */
+      ctx.fillStyle = helmetLight;
+      ctx.fillRect(-1.8, -158.2, 3.6, 9);
+    }
+
+    /* ===== 5. BRAÇO DA FRENTE ===== */
+    drawArm(13 * dir, -stride, true);
+
+    /* Indicador tático discreto acima da cabeça */
     const pulse = 0.5 + 0.5 * Math.sin(timeSec * 3.5);
     ctx.fillStyle = `rgba(34, 211, 238, ${0.65 + pulse * 0.35})`;
     ctx.beginPath();
-    ctx.moveTo(0, -65);
-    ctx.lineTo(-4, -70);
-    ctx.lineTo(4, -70);
+    ctx.moveTo(0, -165);
+    ctx.lineTo(-5, -172);
+    ctx.lineTo(5, -172);
     ctx.closePath();
     ctx.fill();
 
