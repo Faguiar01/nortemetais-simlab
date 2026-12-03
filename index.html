@@ -4,14 +4,586 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NorteMetais SimLab 4.0 — Central Tática Industrial</title>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=3" />
+  <style>
+    :root {
+      --bg-dark: #0b0f14;
+      --hud-panel: rgba(13, 18, 26, 0.88);
+      --hud-panel-solid: #111823;
+      --hud-border: rgba(148, 163, 184, 0.24);
+      --accent-cyan: #22d3ee;
+      --accent-amber: #f59e0b;
+      --accent-green: #10b981;
+      --accent-red: #ef4444;
+      --text-main: #f1f5f9;
+      --text-dim: #94a3b8;
+      --font-ui: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: "Consolas", "Courier New", monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-dark);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      user-select: none;
+    }
+
+    .sim-viewport {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    #simCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+
+    .hidden { display: none !important; }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+    }
+
+    .hud-top-left {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 20;
+      max-width: calc(100vw - 320px);
+    }
+
+    .brand-card {
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      background: var(--hud-panel);
+      border: 1px solid var(--hud-border);
+      border-left: 3px solid var(--accent-cyan);
+      padding: 7px 12px;
+      border-radius: 4px;
+      backdrop-filter: blur(8px);
+      width: fit-content;
+    }
+
+    .brand-tag {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      color: var(--accent-cyan);
+    }
+
+    .squad-row { display: flex; align-items: center; gap: 8px; }
+
+    .op-badge {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.06);
+      padding: 3px 8px;
+      border-radius: 3px;
+    }
+
+    .toolbar-card {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      background: var(--hud-panel);
+      border: 1px solid var(--hud-border);
+      padding: 6px 8px;
+      border-radius: 4px;
+      backdrop-filter: blur(8px);
+    }
+
+    .hud-select, .hud-btn {
+      background: rgba(30, 41, 59, 0.9);
+      color: var(--text-main);
+      border: 1px solid var(--hud-border);
+      border-radius: 3px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .hud-select:hover, .hud-btn:hover {
+      border-color: var(--accent-cyan);
+      background: rgba(34, 211, 238, 0.14);
+    }
+
+    .hud-btn-accent {
+      border-color: rgba(34, 211, 238, 0.55);
+      background: rgba(8, 145, 178, 0.28);
+      color: #cffafe;
+    }
+
+    .hud-btn-danger {
+      border-color: rgba(239, 68, 68, 0.55);
+      background: rgba(153, 27, 27, 0.35);
+      color: #fecaca;
+    }
+
+    .hud-btn-danger:hover {
+      background: rgba(220, 38, 38, 0.55);
+      border-color: var(--accent-red);
+    }
+
+    .hud-btn-ghost { background: transparent; }
+
+    .hud-top-right {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      width: 265px;
+      background: var(--hud-panel);
+      border: 1px solid var(--hud-border);
+      border-right: 3px solid var(--accent-amber);
+      border-radius: 4px;
+      padding: 10px 12px;
+      backdrop-filter: blur(8px);
+      z-index: 20;
+    }
+
+    .telemetry-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+    }
+
+    .sector-pill {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent-amber);
+      letter-spacing: 0.8px;
+    }
+
+    .clock-pill {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .kpi-row { margin-bottom: 8px; }
+
+    .kpi-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      margin-bottom: 3px;
+    }
+
+    .kpi-name { color: var(--text-dim); }
+    .kpi-val { font-family: var(--font-mono); color: var(--text-main); }
+
+    .kpi-track {
+      width: 100%;
+      height: 6px;
+      background: rgba(15, 23, 42, 0.95);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .kpi-fill { height: 100%; transition: width 0.35s ease; }
+    .fill-oee { background: linear-gradient(90deg, #0284c7, #22d3ee); }
+    .fill-sst { background: linear-gradient(90deg, #059669, #34d399); }
+    .fill-fluxo { background: linear-gradient(90deg, #d97706, #fbbf24); }
+
+    .epi-strip {
+      margin-top: 8px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(148, 163, 184, 0.18);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-dim);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .epi-strip strong { color: var(--accent-cyan); }
+
+    .hud-bottom-left {
+      position: absolute;
+      bottom: 16px;
+      left: 16px;
+      z-index: 20;
+    }
+
+    .radar-frame {
+      background: var(--hud-panel);
+      border: 2px solid rgba(148, 163, 184, 0.35);
+      border-radius: 4px;
+      padding: 4px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+    }
+
+    #radarCanvas {
+      display: block;
+      background: #090d14;
+      border-radius: 2px;
+    }
+
+    .radar-footer {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 6px 2px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent-cyan);
+    }
+
+    .gps-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent-cyan);
+      box-shadow: 0 0 8px var(--accent-cyan);
+    }
+
+    .hud-bottom-center {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      z-index: 20;
+      width: min(640px, calc(100vw - 540px));
+      pointer-events: none;
+    }
+
+    .action-prompt {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(11, 15, 22, 0.94);
+      border: 1px solid var(--accent-cyan);
+      box-shadow: 0 0 18px rgba(34, 211, 238, 0.35);
+      padding: 7px 16px;
+      border-radius: 4px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      animation: pulsePrompt 1.4s infinite ease-in-out;
+    }
+
+    @keyframes pulsePrompt {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-3px); }
+    }
+
+    .key-cap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      background: var(--accent-cyan);
+      color: #061018;
+      font-family: var(--font-mono);
+      font-weight: 900;
+      border-radius: 3px;
+    }
+
+    .mission-banner {
+      width: 100%;
+      background: rgba(10, 14, 20, 0.92);
+      border: 1px solid var(--hud-border);
+      border-left: 4px solid var(--accent-amber);
+      padding: 9px 14px;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+    }
+
+    .mission-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 800;
+      color: #0b0f14;
+      background: var(--accent-amber);
+      padding: 2px 6px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .sector-drawer {
+      position: absolute;
+      top: 155px;
+      right: 14px;
+      bottom: 16px;
+      width: 390px;
+      max-width: calc(100vw - 28px);
+      background: rgba(12, 17, 25, 0.94);
+      border: 1px solid var(--hud-border);
+      border-top: 3px solid var(--accent-cyan);
+      border-radius: 4px;
+      display: flex;
+      flex-direction: column;
+      z-index: 25;
+      backdrop-filter: blur(10px);
+      box-shadow: -8px 0 30px rgba(0, 0, 0, 0.65);
+    }
+
+    .drawer-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--hud-border);
+    }
+
+    .drawer-kicker {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: var(--accent-cyan);
+      margin-bottom: 2px;
+    }
+
+    .drawer-title { font-size: 17px; font-weight: 700; }
+
+    .drawer-body {
+      padding: 14px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .task-card {
+      background: rgba(30, 41, 59, 0.65);
+      border: 1px solid var(--hud-border);
+      border-radius: 4px;
+      padding: 10px 12px;
+    }
+
+    .task-card.done {
+      border-color: rgba(16, 185, 129, 0.55);
+      background: rgba(6, 78, 59, 0.28);
+    }
+
+    .task-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-weight: 700;
+    }
+
+    .status-chip {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 2px;
+      background: rgba(245, 158, 11, 0.2);
+      color: var(--accent-amber);
+    }
+
+    .task-card.done .status-chip {
+      background: rgba(16, 185, 129, 0.25);
+      color: #6ee7b7;
+    }
+
+    .task-actions {
+      margin-top: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .mission-toast {
+      position: absolute;
+      top: 22%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(9, 13, 20, 0.95);
+      border-top: 3px solid var(--accent-amber);
+      border-bottom: 3px solid var(--accent-amber);
+      padding: 18px 36px;
+      text-align: center;
+      z-index: 40;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.85);
+    }
+
+    .toast-kicker {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      letter-spacing: 2px;
+      color: var(--accent-amber);
+    }
+
+    .toast-title {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      margin: 4px 0;
+    }
+
+    .toast-delta {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--accent-green);
+    }
+
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(5, 8, 13, 0.78);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 16px;
+    }
+
+    .wheel-container, .modal-card {
+      background: var(--hud-panel-solid);
+      border: 1px solid var(--hud-border);
+      border-top: 3px solid var(--accent-cyan);
+      border-radius: 6px;
+      width: min(680px, 95vw);
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8);
+    }
+
+    .wheel-header, .modal-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--hud-border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .wheel-header { flex-direction: column; align-items: flex-start; gap: 4px; }
+    .wheel-header p { font-size: 12px; color: var(--text-dim); }
+
+    .wheel-grid {
+      padding: 16px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+      gap: 10px;
+      overflow-y: auto;
+    }
+
+    .wheel-item {
+      background: rgba(30, 41, 59, 0.75);
+      border: 1px solid var(--hud-border);
+      border-radius: 4px;
+      padding: 12px;
+      cursor: pointer;
+      text-align: left;
+      color: var(--text-main);
+      transition: all 0.15s ease;
+    }
+
+    .wheel-item:hover { border-color: var(--accent-cyan); transform: translateY(-2px); }
+
+    .wheel-item.equipped {
+      border-color: var(--accent-green);
+      background: rgba(6, 78, 59, 0.38);
+    }
+
+    .wheel-item-icon { font-size: 22px; margin-bottom: 6px; }
+    .wheel-item-title { font-size: 13px; font-weight: 700; }
+    .wheel-item-sub { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+
+    .wheel-footer, .modal-footer {
+      padding: 12px 18px;
+      border-top: 1px solid var(--hud-border);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .modal-body {
+      padding: 16px 18px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12px;
+    }
+
+    .form-group label { color: var(--text-dim); font-weight: 600; }
+
+    .form-group input, .form-group select, .form-group textarea {
+      background: #0b1017;
+      border: 1px solid var(--hud-border);
+      border-radius: 4px;
+      color: var(--text-main);
+      padding: 8px 10px;
+      font-family: var(--font-ui);
+      font-size: 13px;
+    }
+
+    .summary-box {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--hud-border);
+      border-radius: 4px;
+      padding: 10px 12px;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .teacher-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+    @media (max-width: 900px) {
+      .hud-bottom-center { width: calc(100vw - 32px); bottom: 175px; }
+      .form-grid { grid-template-columns: 1fr; }
+    }
+  </style>
 </head>
 <body>
   <div id="hudRoot" class="sim-viewport">
-    <!-- Canvas Principal 2.5D (Pátio e Interiores Realistas) -->
     <canvas id="simCanvas"></canvas>
 
-    <!-- HUD Superior Esquerdo: Identidade, Squad e Ações Rápidas -->
     <header class="hud-top-left">
       <div class="brand-card">
         <div class="brand-tag">NORTEMETAIS // SIMLAB 4.0</div>
@@ -49,7 +621,6 @@
       </div>
     </header>
 
-    <!-- HUD Superior Direito: Telemetria Industrial Estilo GTA V -->
     <aside class="hud-top-right" aria-label="Telemetria da Planta">
       <div class="telemetry-header">
         <span id="hudSectorLabel" class="sector-pill">PÁTIO EXTERNO</span>
@@ -85,7 +656,6 @@
       </div>
     </aside>
 
-    <!-- HUD Inferior Esquerdo: Minimapa Radar + GPS -->
     <section class="hud-bottom-left" aria-label="Radar Tático">
       <div class="radar-frame">
         <canvas id="radarCanvas" width="240" height="145"></canvas>
@@ -96,7 +666,6 @@
       </div>
     </section>
 
-    <!-- HUD Inferior Central: Prompt de Interação [E] + Faixa de Missão -->
     <section class="hud-bottom-center">
       <div id="actionPrompt" class="action-prompt hidden">
         <span class="key-cap">E</span>
@@ -109,7 +678,6 @@
       </div>
     </section>
 
-    <!-- Painel Tático Lateral (Ativo ao entrar em um Setor) -->
     <aside id="sectorPanel" class="sector-drawer hidden" aria-label="Operações do Setor">
       <div class="drawer-header">
         <div>
@@ -123,14 +691,12 @@
       <div id="sectorBody" class="drawer-body"></div>
     </aside>
 
-    <!-- Banner Cinematográfico de Missão Concluída -->
     <div id="missionToast" class="mission-toast hidden">
       <div class="toast-kicker">ORDEM DE SERVIÇO CONCLUÍDA</div>
       <div id="missionToastTitle" class="toast-title">SEGURANÇA NR-6 VALIDADA</div>
       <div id="missionToastDelta" class="toast-delta">+22% SST • +5% OEE</div>
     </div>
 
-    <!-- Roda Tática de EPIs e Ferramentas (Weapon Wheel) -->
     <div id="wheelOverlay" class="modal-backdrop hidden">
       <div class="wheel-container">
         <div class="wheel-header">
@@ -146,7 +712,6 @@
       </div>
     </div>
 
-    <!-- Modal Prancheta Híbrida + Cadastro de Operador/Squad -->
     <div id="clipboardModal" class="modal-backdrop hidden">
       <div class="modal-card">
         <div class="modal-header">
@@ -199,7 +764,6 @@
       </div>
     </div>
 
-    <!-- Modal Painel Docente -->
     <div id="teacherModal" class="modal-backdrop hidden">
       <div class="modal-card">
         <div class="modal-header">
