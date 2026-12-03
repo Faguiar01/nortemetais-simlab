@@ -52,7 +52,10 @@ window.SimLab = window.SimLab || {};
 
   /* Mantém o personagem nos corredores caminháveis e fora das máquinas/caçambas */
   function resolveWalkablePos(sec, nx, ny) {
-    const bounds = sec && sec.walkBounds ? sec.walkBounds : { minX: 0.14, maxX: 0.86, minY: 0.50, maxY: 0.88 };
+    const bounds =
+      sec && sec.walkBounds
+        ? sec.walkBounds
+        : { minX: 0.14, maxX: 0.86, minY: 0.50, maxY: 0.88 };
     let x = Math.max(bounds.minX, Math.min(bounds.maxX, nx));
     let y = Math.max(bounds.minY, Math.min(bounds.maxY, ny));
 
@@ -140,7 +143,9 @@ window.SimLab = window.SimLab || {};
             const hx = vp.x + hs.x * vp.w;
             const hy = vp.y + hs.y * vp.h;
             if (Math.hypot(cx - hx, cy - hy) <= 38) {
-              const safe = resolveWalkablePos(sec, hs.x, hs.y + 0.12);
+              const tx = hs.standX !== undefined ? hs.standX : hs.x;
+              const ty = hs.standY !== undefined ? hs.standY : hs.y + 0.12;
+              const safe = resolveWalkablePos(sec, tx, ty);
               state.player.targetX = safe.x;
               state.player.targetY = safe.y;
               pendingHotspotId = hs.id;
@@ -282,30 +287,39 @@ window.SimLab = window.SimLab || {};
     if (state.activeSector) {
       nearestSectorId = null;
       const sec = window.SimLab.DATA.sectors[state.activeSector];
-      const bounds = sec && sec.walkBounds ? sec.walkBounds : { minX: 0.14, maxX: 0.86, minY: 0.50, maxY: 0.88 };
+      const bounds =
+        sec && sec.walkBounds
+          ? sec.walkBounds
+          : { minX: 0.14, maxX: 0.86, minY: 0.50, maxY: 0.88 };
       movePlayer(dt, sec, bounds, 0.24);
 
       if (pendingHotspotId) {
         const hsList = window.SimLab.Labs.getHotspots(state.activeSector);
         const targetHs = hsList.find((h) => h.id === pendingHotspotId);
-        if (targetHs && Math.hypot(p.x - targetHs.x, p.y - targetHs.y) < 0.16) {
-          const idToRun = pendingHotspotId;
-          pendingHotspotId = null;
-          window.SimLab.Labs.triggerHotspot(state.activeSector, idToRun);
+        if (targetHs) {
+          const checkX = targetHs.standX !== undefined ? targetHs.standX : targetHs.x;
+          const checkY = targetHs.standY !== undefined ? targetHs.standY : targetHs.y;
+          const reachedStand = Math.hypot(p.x - checkX, p.y - checkY) < 0.06;
+          const nearHotspot = Math.hypot(p.x - targetHs.x, p.y - targetHs.y) < 0.22;
+          if (reachedStand || nearHotspot) {
+            const idToRun = pendingHotspotId;
+            pendingHotspotId = null;
+            window.SimLab.Labs.triggerHotspot(state.activeSector, idToRun);
+          }
         }
       }
 
       let foundAction = null;
       if (sec && sec.interiorExit) {
         const dExit = Math.hypot(p.x - sec.interiorExit.x, p.y - sec.interiorExit.y);
-        if (dExit < 0.11) {
+        if (dExit < 0.12) {
           foundAction = { type: "exit", id: "exit", label: "Sair pela porta para o Pátio" };
         }
       }
 
       if (!foundAction && window.SimLab.Labs && window.SimLab.Labs.getHotspots) {
         const hotspots = window.SimLab.Labs.getHotspots(state.activeSector);
-        let minD = 0.16;
+        let minD = 0.22;
         hotspots.forEach((hs) => {
           const d = Math.hypot(p.x - hs.x, p.y - hs.y);
           if (d < minD) {

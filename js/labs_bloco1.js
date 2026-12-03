@@ -1,401 +1,556 @@
 window.SimLab = window.SimLab || {};
 
 (function () {
-  function openSector(sectorId) {
-    const sector = window.SimLab.DATA.sectors[sectorId];
-    if (!sector) return;
-
-    const state = window.SimLab.State.get();
-    state.activeSector = sectorId;
-    window.SimLab.State.save();
-
-    document.getElementById("sectorSubtitle").textContent = sector.code;
-    document.getElementById("sectorTitle").textContent = sector.name;
-    document.getElementById("sectorPanel").classList.remove("hidden");
-
-    renderSectorPanel();
-    if (window.SimLab.App && window.SimLab.App.refreshHud) {
-      window.SimLab.App.refreshHud();
-    }
-  }
-
-  function closeSector() {
-    const state = window.SimLab.State.get();
-    state.activeSector = null;
-    window.SimLab.State.save();
-
-    document.getElementById("sectorPanel").classList.add("hidden");
-    if (window.SimLab.App && window.SimLab.App.refreshHud) {
-      window.SimLab.App.refreshHud();
-    }
-  }
+  let focusedHotspotId = null;
 
   function getHotspots(sectorId) {
-    const state = window.SimLab.State.get();
+    const st = window.SimLab.State.get();
+
     if (sectorId === "portaria") {
-      const epiDone = window.SimLab.State.getEpiCount() === 5;
+      const e = st.equippedEpis;
       return [
-        { id: "bancada_epi", x: 0.56, y: 0.56, label: "Bancada EPIs NR-6", done: epiDone },
-        { id: "armarios_ca", x: 0.25, y: 0.45, label: "Conferência CA / Guarda", done: epiDone }
+        {
+          id: "armario_cabeca",
+          label: "Armário EPIs Cabeça/Face",
+          x: 0.30,
+          y: 0.56,
+          standX: 0.30,
+          standY: 0.66,
+          done: Boolean(e.capacete && e.oculos && e.auricular)
+        },
+        {
+          id: "bancada_membros",
+          label: "Bancada Luvas & Botinas",
+          x: 0.52,
+          y: 0.58,
+          standX: 0.52,
+          standY: 0.67,
+          done: Boolean(e.luvas && e.botina)
+        },
+        {
+          id: "terminal_dds",
+          label: "Terminal DDS & Liberação NR-6",
+          x: 0.72,
+          y: 0.60,
+          standX: 0.70,
+          standY: 0.69,
+          done: Boolean(st.completedEncounters.enc01)
+        }
       ];
     }
+
     if (sectorId === "prensa01") {
+      const p = st.prensaChecks;
       return [
-        { id: "cortinaLuz", x: 0.46, y: 0.44, label: "Cortina de Luz NR-12", done: state.prensaChecks.cortinaLuz },
-        { id: "bimanual", x: 0.62, y: 0.58, label: "Comando Bimanual", done: state.prensaChecks.bimanual },
-        { id: "bandejaOleo", x: 0.42, y: 0.68, label: "Contenção Óleo & LOTO", done: state.prensaChecks.bandejaOleo }
+        {
+          id: "cortinaLuz",
+          label: "Cortina de Luz NR-12",
+          x: 0.44,
+          y: 0.48,
+          standX: 0.44,
+          standY: 0.67,
+          done: Boolean(p.cortinaLuz)
+        },
+        {
+          id: "bandejaOleo",
+          label: "Contenção Óleo & LOTO",
+          x: 0.43,
+          y: 0.63,
+          standX: 0.43,
+          standY: 0.71,
+          done: Boolean(p.bandejaOleo)
+        },
+        {
+          id: "bimanual",
+          label: "Comando Bimanual",
+          x: 0.75,
+          y: 0.57,
+          standX: 0.70,
+          standY: 0.66,
+          done: Boolean(p.bimanual)
+        }
       ];
     }
+
     if (sectorId === "almoxarifado") {
-      const f = state.fiveSChecks;
+      const f = st.fiveSChecks;
       return [
-        { id: "corredor", x: 0.48, y: 0.64, label: "Corredor (Seiri / Seiton)", done: f.seiri && f.seiton },
-        { id: "bancada", x: 0.66, y: 0.54, label: "Bancada (Seiso)", done: f.seiso },
-        { id: "estantes", x: 0.34, y: 0.42, label: "Estantes QR (Seiketsu / Shitsuke)", done: f.seiketsu && f.shitsuke }
+        { id: "seiri", label: "1S • Seiri (Utilização)", x: 0.24, y: 0.58, standX: 0.24, standY: 0.68, done: Boolean(f.seiri) },
+        { id: "seiton", label: "2S • Seiton (Ordenação)", x: 0.38, y: 0.61, standX: 0.38, standY: 0.70, done: Boolean(f.seiton) },
+        { id: "seiso", label: "3S • Seiso (Limpeza)", x: 0.52, y: 0.62, standX: 0.52, standY: 0.71, done: Boolean(f.seiso) },
+        { id: "seiketsu", label: "4S • Seiketsu (Padronização)", x: 0.66, y: 0.61, standX: 0.66, standY: 0.70, done: Boolean(f.seiketsu) },
+        { id: "shitsuke", label: "5S • Shitsuke (Disciplina)", x: 0.79, y: 0.58, standX: 0.77, standY: 0.68, done: Boolean(f.shitsuke) }
       ];
     }
+
     if (sectorId === "kaizen") {
-      const k = state.kaizenChecks;
+      const k = st.kaizenChecks;
       return [
-        { id: "paretoOk", x: 0.36, y: 0.34, label: "Monitor Pareto 80/20", done: k.paretoOk },
-        { id: "ishikawaOk", x: 0.65, y: 0.36, label: "Quadro Ishikawa 6M", done: k.ishikawaOk },
-        { id: "plan5w2hOk", x: 0.50, y: 0.62, label: "Mesa Plano 5W2H", done: k.plan5w2hOk }
+        {
+          id: "quadro_pareto",
+          label: "Quadro Pareto 80/20",
+          x: 0.32,
+          y: 0.54,
+          standX: 0.32,
+          standY: 0.66,
+          done: Boolean(k.paretoOk)
+        },
+        {
+          id: "mesa_ishikawa",
+          label: "Mesa Ishikawa (6M)",
+          x: 0.52,
+          y: 0.56,
+          standX: 0.52,
+          standY: 0.74,
+          done: Boolean(k.ishikawaOk)
+        },
+        {
+          id: "painel_5w2h",
+          label: "Plano de Ação 5W2H",
+          x: 0.74,
+          y: 0.56,
+          standX: 0.72,
+          standY: 0.68,
+          done: Boolean(k.plan5w2hOk)
+        }
       ];
     }
+
     return [];
   }
 
-  function handleCanvasClick(sectorId, cx, cy, cw, ch) {
-    const img = window.SimLab.State.getAssetImage(sectorId);
-    const drawerShift = cw > 900 ? 395 : 0;
-    const vp = window.SimLab.ParkEngine.getCoverRect(cw, ch, img, drawerShift);
-    const hotspots = getHotspots(sectorId);
+  function openSector(sectorId) {
+    const sec = window.SimLab.DATA.sectors[sectorId];
+    if (!sec) return;
 
-    for (const hs of hotspots) {
-      const hx = vp.x + hs.x * vp.w;
-      const hy = vp.y + hs.y * vp.h;
-      if (Math.hypot(cx - hx, cy - hy) <= 34) {
-        triggerHotspot(sectorId, hs.id);
-        return;
-      }
-    }
+    const st = window.SimLab.State.get();
+    st.activeSector = sectorId;
+    focusedHotspotId = null;
+    window.SimLab.State.save();
+
+    const panel = document.getElementById("sectorPanel");
+    const sub = document.getElementById("sectorSubtitle");
+    const title = document.getElementById("sectorTitle");
+    if (sub) sub.textContent = sec.code;
+    if (title) title.textContent = sec.name;
+    if (panel) panel.classList.remove("hidden");
+
+    renderSectorPanel();
+    if (window.SimLab.App) window.SimLab.App.refreshHud();
+  }
+
+  function closeSector() {
+    const st = window.SimLab.State.get();
+    st.activeSector = null;
+    focusedHotspotId = null;
+    window.SimLab.State.save();
+
+    const panel = document.getElementById("sectorPanel");
+    if (panel) panel.classList.add("hidden");
+    if (window.SimLab.App) window.SimLab.App.refreshHud();
   }
 
   function triggerHotspot(sectorId, hotspotId) {
-    const state = window.SimLab.State.get();
-
-    if (sectorId === "portaria") {
-      equipAllEpis();
-      return;
+    focusedHotspotId = hotspotId;
+    const panel = document.getElementById("sectorPanel");
+    if (panel && panel.classList.contains("hidden")) {
+      panel.classList.remove("hidden");
     }
-
-    if (sectorId === "prensa01") {
-      if (window.SimLab.State.getEpiCount() < 5) {
-        alert("Alerta NR-6: Equipe os 5 EPIs na Portaria SST (ou na Roda Tática [TAB]) antes de operar a Prensa 01.");
-        return;
-      }
-      if (hotspotId in state.prensaChecks) {
-        state.prensaChecks[hotspotId] = true;
-        validatePrensaEncounter();
-      }
-    }
-
-    if (sectorId === "almoxarifado") {
-      if (hotspotId === "corredor") {
-        state.fiveSChecks.seiri = true;
-        state.fiveSChecks.seiton = true;
-      } else if (hotspotId === "bancada") {
-        state.fiveSChecks.seiso = true;
-      } else if (hotspotId === "estantes") {
-        state.fiveSChecks.seiketsu = true;
-        state.fiveSChecks.shitsuke = true;
-      }
-      validateFiveSEncounter();
-    }
-
-    if (sectorId === "kaizen") {
-      if (hotspotId in state.kaizenChecks) {
-        state.kaizenChecks[hotspotId] = true;
-        validateKaizenEncounters();
-      }
-    }
-
-    window.SimLab.State.save();
     renderSectorPanel();
-    if (window.SimLab.App) window.SimLab.App.refreshHud();
-  }
 
-  function equipAllEpis() {
-    const state = window.SimLab.State.get();
-    Object.keys(state.equippedEpis).forEach((k) => {
-      state.equippedEpis[k] = true;
-    });
-    window.SimLab.State.save();
-    window.SimLab.State.completeEncounter("enc01", "KIT NR-6 EQUIPADO COM SUCESSO");
-    renderSectorPanel();
-    if (window.SimLab.App) window.SimLab.App.refreshHud();
-  }
-
-  function validatePrensaEncounter() {
-    const c = window.SimLab.State.get().prensaChecks;
-    if (c.cortinaLuz && c.bimanual && c.bandejaOleo) {
-      window.SimLab.State.completeEncounter("enc02", "PRENSA 01 VALIDADA (NR-12)");
-    }
-  }
-
-  function validateFiveSEncounter() {
-    const f = window.SimLab.State.get().fiveSChecks;
-    if (f.seiri && f.seiton && f.seiso && f.seiketsu && f.shitsuke) {
-      window.SimLab.State.completeEncounter("enc03", "PROGRAMA 5S IMPLANTADO NO ALMOXARIFADO");
-    }
-  }
-
-  function validateKaizenEncounters() {
-    const k = window.SimLab.State.get().kaizenChecks;
-    if (k.paretoOk) {
-      window.SimLab.State.completeEncounter("enc04", "ANÁLISE DE PARETO 80/20 CONCLUÍDA");
-    }
-    if (k.paretoOk && k.ishikawaOk && k.plan5w2hOk) {
-      window.SimLab.State.completeEncounter("enc05", "ISHIKAWA & PLANO 5W2H APROVADOS");
-    }
-  }
-
-  function renderSectorPanel() {
-    const state = window.SimLab.State.get();
     const body = document.getElementById("sectorBody");
-    if (!body || !state.activeSector) return;
-
-    if (state.activeSector === "portaria") {
-      const epiCount = window.SimLab.State.getEpiCount();
-      const itemsHtml = window.SimLab.DATA.epis
-        .map((epi) => {
-          const active = state.equippedEpis[epi.id];
-          return `
-            <div class="task-card ${active ? "done" : ""}">
-              <div class="task-card-header">
-                <span>${epi.icon} ${epi.name}</span>
-                <span class="status-chip">${active ? "CA OK • EQUIPADO" : "PENDENTE"}</span>
-              </div>
-              <div style="color:var(--text-dim);font-size:12px;">${epi.norm}</div>
-              <div class="task-actions">
-                <button class="hud-btn ${active ? "" : "hud-btn-accent"}" data-toggle-epi="${epi.id}">
-                  ${active ? "Remover EPI" : "Equipar EPI"}
-                </button>
-              </div>
-            </div>`;
-        })
-        .join("");
-
-      body.innerHTML = `
-        <div class="summary-box">
-          <strong>Encontro 01 — Integração NR-6:</strong> Clique nos itens abaixo ou nos pontos luminosos sobre a bancada para equipar todos os 5 EPIs obrigatórios (${epiCount}/5).
-          <div class="task-actions">
-            <button id="btnPanelEquipAll" class="hud-btn hud-btn-accent">⚡ Equipar Kit NR-6 Completo</button>
-          </div>
-        </div>
-        ${itemsHtml}
-      `;
-
-      body.querySelectorAll("[data-toggle-epi]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const id = btn.getAttribute("data-toggle-epi");
-          state.equippedEpis[id] = !state.equippedEpis[id];
-          window.SimLab.State.save();
-          if (window.SimLab.State.getEpiCount() === 5) {
-            window.SimLab.State.completeEncounter("enc01", "KIT NR-6 EQUIPADO COM SUCESSO");
-          }
-          renderSectorPanel();
-          if (window.SimLab.App) window.SimLab.App.refreshHud();
-        });
-      });
-
-      const btnAll = document.getElementById("btnPanelEquipAll");
-      if (btnAll) btnAll.addEventListener("click", equipAllEpis);
-      return;
+    if (!body) return;
+    const targetCard = body.querySelector(`[data-card-id="${hotspotId}"]`);
+    if (targetCard) {
+      targetCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
+  }
 
-    if (state.activeSector === "prensa01") {
-      const epiOk = window.SimLab.State.getEpiCount() === 5;
-      const c = state.prensaChecks;
-      const checks = [
-        {
-          key: "cortinaLuz",
-          title: "1. Cortina de Luz Óptica (NR-12)",
-          desc: "Interromper feixe infravermelho e confirmar parada imediata do martelo da prensa."
-        },
-        {
-          key: "bimanual",
-          title: "2. Comando Bimanual Síncrono",
-          desc: "Validar acionamento simultâneo das duas mãos com retardo máximo de 0,5s."
-        },
-        {
-          key: "bandejaOleo",
-          title: "3. Contenção Hidráulica & Bloqueio LOTO",
-          desc: "Instalar bandeja de contenção no microvazamento e sinalizar etiqueta de manutenção."
-        }
-      ];
+  /* ===== RENDERIZAÇÃO DO PAINEL DE CADA SETOR ===== */
+  function renderPortariaHtml(st) {
+    const epiCount = window.SimLab.State.getEpiCount();
+    const allEpis = epiCount === 5;
+    const encDone = Boolean(st.completedEncounters.enc01);
 
-      body.innerHTML = `
-        ${
-          !epiOk
-            ? `<div class="summary-box" style="border-color:var(--accent-red);">
-                <strong>⚠️ Bloqueio NR-6:</strong> Você está com ${window.SimLab.State.getEpiCount()}/5 EPIs. Equipe o kit completo antes de inspecionar a prensa.
-                <div class="task-actions"><button id="btnQuickEpiPrensa" class="hud-btn hud-btn-accent">Equipar EPIs Agora</button></div>
-              </div>`
-            : `<div class="summary-box"><strong>Encontro 02 — Inspeção NR-12:</strong> Clique nos 3 pontos numerados na imagem da Prensa 01 ou valide cada item abaixo.</div>`
-        }
-        ${checks
-          .map(
-            (item) => `
-          <div class="task-card ${c[item.key] ? "done" : ""}">
+    const epiCards = window.SimLab.DATA.epis
+      .map((epi) => {
+        const eq = Boolean(st.equippedEpis[epi.id]);
+        const cardGroup = ["capacete", "oculos", "auricular"].includes(epi.id)
+          ? "armario_cabeca"
+          : "bancada_membros";
+        return `
+          <div class="task-card ${eq ? "done" : ""}" data-card-id="${cardGroup}">
             <div class="task-card-header">
-              <span>${item.title}</span>
-              <span class="status-chip">${c[item.key] ? "VALIDADO" : "INSPECIONAR"}</span>
+              <span>${epi.icon} ${epi.name}</span>
+              <span class="status-chip">${eq ? "EQUIPADO" : "PENDENTE"}</span>
             </div>
-            <div style="color:var(--text-dim);font-size:12px;">${item.desc}</div>
+            <div style="color:var(--text-dim);font-size:12px;">${epi.norm}</div>
             <div class="task-actions">
-              <button class="hud-btn hud-btn-accent" data-prensa-check="${item.key}" ${!epiOk ? "disabled" : ""}>
-                ${c[item.key] ? "✓ Item Conforme" : "Executar Teste NR-12"}
+              <button class="hud-btn ${eq ? "" : "hud-btn-accent"}" data-action="toggle-epi" data-epi="${epi.id}">
+                ${eq ? "Remover EPI" : "Equipar EPI"}
               </button>
             </div>
-          </div>`
-          )
-          .join("")}
-      `;
+          </div>`;
+      })
+      .join("");
 
-      const qBtn = document.getElementById("btnQuickEpiPrensa");
-      if (qBtn) qBtn.addEventListener("click", equipAllEpis);
-
-      body.querySelectorAll("[data-prensa-check]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const k = btn.getAttribute("data-prensa-check");
-          triggerHotspot("prensa01", k);
-        });
-      });
-      return;
-    }
-
-    if (state.activeSector === "almoxarifado") {
-      const f = state.fiveSChecks;
-      const senses = [
-        { key: "seiri", title: "1S • Seiri (Utilização)", desc: "Segregar caixas obsoletas e sucatas do corredor principal." },
-        { key: "seiton", title: "2S • Seiton (Ordenação)", desc: "Alinhar paletes nas baias demarcadas e liberar faixa da empilhadeira." },
-        { key: "seiso", title: "3S • Seiso (Limpeza)", desc: "Remover resíduos metálicos e poeira da bancada de separação." },
-        { key: "seiketsu", title: "4S • Seiketsu (Padronização)", desc: "Identificar estantes e caixas com etiquetas visuais e QR Code." },
-        { key: "shitsuke", title: "5S • Shitsuke (Disciplina)", desc: "Registrar checklist padrão de auditoria diária do turno." }
-      ];
-
-      body.innerHTML = `
-        <div class="summary-box">
-          <strong>Encontro 03 — Programa 5S:</strong> Execute os 5 sensos para desobstruir o fluxo logístico do Almoxarifado.
+    return `
+      <div class="summary-box">
+        <strong>Encontro 01 — Integração &amp; Segurança NR-6:</strong><br/>
+        Antes de acessar as áreas industriais da NorteMetais, equipe os <strong>5 EPIs obrigatórios (${epiCount}/5)</strong> e valide o DDS de entrada.
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="hud-btn hud-btn-accent" data-action="equip-all-epi">⚡ Equipar Kit NR-6 Completo</button>
+      </div>
+      ${epiCards}
+      <div class="task-card ${encDone ? "done" : ""}" data-card-id="terminal_dds">
+        <div class="task-card-header">
+          <span>🛡️ 3. Terminal DDS &amp; Liberação de Acesso</span>
+          <span class="status-chip">${encDone ? "VALIDADO" : allEpis ? "PRONTO" : "BLOQUEADO"}</span>
         </div>
-        ${senses
-          .map(
-            (s) => `
-          <div class="task-card ${f[s.key] ? "done" : ""}">
+        <div style="color:var(--text-dim);font-size:12px;">
+          Confirma inspeção visual dos CAs (Certificados de Aprovação) e ciência das rotas de fuga.
+        </div>
+        <div class="task-actions">
+          <button class="hud-btn hud-btn-accent" data-action="confirm-dds" ${!allEpis ? "disabled style='opacity:0.45;cursor:not-allowed;'" : ""}>
+            ${encDone ? "✓ Acesso Liberado ao Chão de Fábrica" : "Assinar DDS & Concluir Encontro 01"}
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderPrensaHtml(st) {
+    const epiCount = window.SimLab.State.getEpiCount();
+    const p = st.prensaChecks;
+    const epiWarning =
+      epiCount < 5
+        ? `<div class="summary-box" style="border-color:var(--accent-red);background:rgba(127,29,29,0.32);">
+            ⚠️ <strong>Alerta SST (NR-6):</strong> Você entrou na área da Prensa 01 com apenas <strong>${epiCount}/5 EPIs</strong>. Recomenda-se equipar o kit completo na Roda Tática [TAB].
+           </div>`
+        : "";
+
+    const items = [
+      {
+        key: "cortinaLuz",
+        title: "1. Cortina de Luz Óptica (NR-12)",
+        desc: "Simular interrupção do feixe infravermelho frontal e medir tempo de parada do martelo (< 120 ms).",
+        btn: "Testar Interrupção do Feixe"
+      },
+      {
+        key: "bandejaOleo",
+        title: "2. Contenção Hidráulica & Bloqueio LOTO",
+        desc: "Verificar dique de contenção de óleo sob o bloco hidráulico e ponto de seccionamento elétrico/pneumático.",
+        btn: "Validar Contenção & LOTO"
+      },
+      {
+        key: "bimanual",
+        title: "3. Comando Bimanual Sincronizado",
+        desc: "Validar simultaneidade (< 0,5 s) e proteção mecânica contra acionamento acidental no pedestal.",
+        btn: "Testar Simultaneidade Bimanual"
+      }
+    ];
+
+    const cards = items
+      .map((it) => {
+        const ok = Boolean(p[it.key]);
+        return `
+          <div class="task-card ${ok ? "done" : ""}" data-card-id="${it.key}">
+            <div class="task-card-header">
+              <span>${it.title}</span>
+              <span class="status-chip">${ok ? "CONFORME" : "INSPECIONAR"}</span>
+            </div>
+            <div style="color:var(--text-dim);font-size:12px;">${it.desc}</div>
+            <div class="task-actions">
+              <button class="hud-btn ${ok ? "" : "hud-btn-accent"}" data-action="check-prensa" data-key="${it.key}">
+                ${ok ? "✓ Item Aprovado" : it.btn}
+              </button>
+            </div>
+          </div>`;
+      })
+      .join("");
+
+    return `
+      ${epiWarning}
+      <div class="summary-box">
+        <strong>Encontro 02 — Auditoria NR-12 (Prensa Hidráulica 01):</strong><br/>
+        Caminhe até os 3 pontos numerados ao redor da prensa e valide os dispositivos de segurança intrínseca.
+      </div>
+      ${cards}
+    `;
+  }
+
+  function renderAlmoxarifadoHtml(st) {
+    const f = st.fiveSChecks;
+    const sensos = [
+      {
+        key: "seiri",
+        title: "1S • Seiri (Senso de Utilização)",
+        desc: "Separar retalhos metálicos obsoletos e ferramentas danificadas aplicando Etiqueta Vermelha de descarte.",
+        btn: "Aplicar Etiqueta Vermelha"
+      },
+      {
+        key: "seiton",
+        title: "2S • Seiton (Senso de Ordenação)",
+        desc: "Endereçar prateleiras por curva ABC e demarcar corredores logísticos para eliminar atraso na Linha B.",
+        btn: "Endereçar Corredores & Racks"
+      },
+      {
+        key: "seiso",
+        title: "3S • Seiso (Senso de Limpeza)",
+        desc: "Remover cavacos e manchas de fluido de corte no piso para prevenir escorregamento e contaminação.",
+        btn: "Executar Limpeza & Inspeção"
+      },
+      {
+        key: "seiketsu",
+        title: "4S • Seiketsu (Senso de Padronização)",
+        desc: "Fixar gestão à vista (faixas verde/amarelo/vermelho) para níveis mínimo e máximo de insumos.",
+        btn: "Implantar Gestão à Vista"
+      },
+      {
+        key: "shitsuke",
+        title: "5S • Shitsuke (Senso de Disciplina)",
+        desc: "Instituir checklist rápido de 5 minutos na troca de turno entre os operadores do almoxarifado.",
+        btn: "Ativar Auditoria de Turno"
+      }
+    ];
+
+    const cards = sensos
+      .map((s) => {
+        const ok = Boolean(f[s.key]);
+        return `
+          <div class="task-card ${ok ? "done" : ""}" data-card-id="${s.key}">
             <div class="task-card-header">
               <span>${s.title}</span>
-              <span class="status-chip">${f[s.key] ? "APLICADO" : "PENDENTE"}</span>
+              <span class="status-chip">${ok ? "IMPLANTADO" : "PENDENTE"}</span>
             </div>
             <div style="color:var(--text-dim);font-size:12px;">${s.desc}</div>
             <div class="task-actions">
-              <button class="hud-btn hud-btn-accent" data-fives-key="${s.key}">
-                ${f[s.key] ? "✓ Concluído" : "Aplicar Senso"}
+              <button class="hud-btn ${ok ? "" : "hud-btn-accent"}" data-action="check-5s" data-key="${s.key}">
+                ${ok ? "✓ Senso Concluído" : s.btn}
               </button>
             </div>
-          </div>`
-          )
-          .join("")}
-      `;
+          </div>`;
+      })
+      .join("");
 
-      body.querySelectorAll("[data-fives-key]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const k = btn.getAttribute("data-fives-key");
-          state.fiveSChecks[k] = true;
-          validateFiveSEncounter();
-          window.SimLab.State.save();
+    return `
+      <div class="summary-box">
+        <strong>Encontro 03 — Programa 5S &amp; Fluxo Logístico:</strong><br/>
+        Percorra os corredores do Almoxarifado Central e implante os 5 Sensos para destravar o abastecimento das linhas.
+      </div>
+      ${cards}
+    `;
+  }
+
+  function renderKaizenHtml(st) {
+    const k = st.kaizenChecks;
+    const rows = window.SimLab.DATA.stoppagesCsv;
+    const totalMin = rows.reduce((acc, r) => acc + r.minutos, 0);
+
+    const barsHtml = rows
+      .map((r) => {
+        const pct = Math.round((r.minutos / totalMin) * 100);
+        return `
+          <div style="margin-bottom:6px;">
+            <div style="display:flex;justify-content:space-between;font-size:11px;">
+              <span>${r.equipamento} — ${r.motivo}</span>
+              <strong style="font-family:var(--font-mono);color:var(--accent-amber);">${r.minutos}m (${pct}%)</strong>
+            </div>
+            <div class="kpi-track"><div class="kpi-fill fill-fluxo" style="width:${pct}%"></div></div>
+          </div>`;
+      })
+      .join("");
+
+    return `
+      <div class="summary-box">
+        <strong>Encontros 04 &amp; 05 — Sala Kaizen (Pareto 80/20, Ishikawa &amp; 5W2H):</strong><br/>
+        Analise os apontamentos de parada do turno (Total: <strong>${totalMin} min</strong>) e defina o plano de melhoria.
+      </div>
+
+      <div class="task-card ${k.paretoOk ? "done" : ""}" data-card-id="quadro_pareto">
+        <div class="task-card-header">
+          <span>📈 1. Estratificação &amp; Pareto 80/20 (Encontro 04)</span>
+          <span class="status-chip">${k.paretoOk ? "GARGALO IDENTIFICADO" : "ANÁLISE"}</span>
+        </div>
+        <div style="margin:8px 0;">${barsHtml}</div>
+        <div style="font-size:12px;color:var(--text-dim);margin-bottom:6px;">
+          Qual equipamento concentra os "poucos vitais" (59% do tempo perdido)?
+        </div>
+        <div class="task-actions">
+          <button class="hud-btn ${k.paretoOk ? "hud-btn-accent" : ""}" data-action="select-pareto" data-choice="prensa01">
+            Prensa Hidráulica 01 (240 min)
+          </button>
+          <button class="hud-btn" data-action="select-pareto" data-choice="solda">
+            Célula Solda MIG (25 min)
+          </button>
+        </div>
+      </div>
+
+      <div class="task-card ${k.ishikawaOk ? "done" : ""}" data-card-id="mesa_ishikawa">
+        <div class="task-card-header">
+          <span>🐟 2. Diagrama de Ishikawa — 6M (Encontro 05)</span>
+          <span class="status-chip">${k.ishikawaOk ? "CAUSA-RAIZ OK" : "DIAGNÓSTICO"}</span>
+        </div>
+        <div style="font-size:12px;color:var(--text-dim);">
+          Efeito: <strong>145 min de parada por falha intermitente na cortina de luz NR-12</strong>. Selecione a causa-raiz prioritária:
+        </div>
+        <div class="task-actions">
+          <button class="hud-btn ${k.ishikawaOk ? "hud-btn-accent" : ""}" data-action="select-ishikawa" data-choice="maquina">
+            Máquina: Suporte sensor desalinhado + vibração
+          </button>
+          <button class="hud-btn" data-action="select-ishikawa" data-choice="clima">
+            Meio Ambiente: Temperatura externa do pátio
+          </button>
+        </div>
+      </div>
+
+      <div class="task-card ${k.plan5w2hOk ? "done" : ""}" data-card-id="painel_5w2h">
+        <div class="task-card-header">
+          <span>📋 3. Plano de Ação 5W2H (Encontro 05)</span>
+          <span class="status-chip">${k.plan5w2hOk ? "APROVADO" : "PENDENTE"}</span>
+        </div>
+        <div style="font-size:12px;color:var(--text-dim);line-height:1.45;">
+          • <strong>What:</strong> Instalar coxim antivibração no suporte da cortina NR-12 e vedação do bloco.<br/>
+          • <strong>Who / When:</strong> Manutenção + Operação Linha A • Próxima janela preventiva.<br/>
+          • <strong>How Much:</strong> R$ 480,00 (ROI estimado em 2 turnos).
+        </div>
+        <div class="task-actions">
+          <button class="hud-btn hud-btn-accent" data-action="approve-5w2h" ${!k.paretoOk || !k.ishikawaOk ? "disabled style='opacity:0.45;cursor:not-allowed;'" : ""}>
+            ${k.plan5w2hOk ? "✓ Plano 5W2H Registrado na Prancheta" : "Aprovar 5W2H & Concluir Bloco 1"}
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderSectorPanel() {
+    const body = document.getElementById("sectorBody");
+    if (!body) return;
+    const st = window.SimLab.State.get();
+    const secId = st.activeSector;
+
+    if (secId === "portaria") body.innerHTML = renderPortariaHtml(st);
+    else if (secId === "prensa01") body.innerHTML = renderPrensaHtml(st);
+    else if (secId === "almoxarifado") body.innerHTML = renderAlmoxarifadoHtml(st);
+    else if (secId === "kaizen") body.innerHTML = renderKaizenHtml(st);
+    else body.innerHTML = "";
+  }
+
+  function bindPanelDelegation() {
+    const body = document.getElementById("sectorBody");
+    if (!body) return;
+
+    body.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-action]");
+      if (!btn || btn.disabled) return;
+
+      const action = btn.getAttribute("data-action");
+      const st = window.SimLab.State.get();
+
+      if (action === "toggle-epi") {
+        const epiId = btn.getAttribute("data-epi");
+        st.equippedEpis[epiId] = !st.equippedEpis[epiId];
+        window.SimLab.State.save();
+        renderSectorPanel();
+        if (window.SimLab.App) window.SimLab.App.refreshHud();
+        return;
+      }
+
+      if (action === "equip-all-epi") {
+        Object.keys(st.equippedEpis).forEach((k) => {
+          st.equippedEpis[k] = true;
+        });
+        window.SimLab.State.save();
+        renderSectorPanel();
+        if (window.SimLab.App) window.SimLab.App.refreshHud();
+        return;
+      }
+
+      if (action === "confirm-dds") {
+        if (window.SimLab.State.getEpiCount() === 5) {
+          window.SimLab.State.completeEncounter("enc01", "ENCONTRO 01 • NR-6 VALIDADA");
           renderSectorPanel();
           if (window.SimLab.App) window.SimLab.App.refreshHud();
-        });
-      });
-      return;
-    }
+        }
+        return;
+      }
 
-    if (state.activeSector === "kaizen") {
-      const k = state.kaizenChecks;
-      body.innerHTML = `
-        <div class="summary-box">
-          <strong>Encontros 04 &amp; 05 — Engenharia &amp; Melhoria Contínua:</strong> Exporte os dados brutos de paradas para tabular no Excel/Calc e valide os 3 marcos abaixo.
-          <div class="task-actions">
-            <button id="btnSectorExportCsv" class="hud-btn">📊 Baixar Paradas (.CSV)</button>
-          </div>
-        </div>
+      if (action === "check-prensa") {
+        const key = btn.getAttribute("data-key");
+        st.prensaChecks[key] = true;
+        window.SimLab.State.save();
 
-        <div class="task-card ${k.paretoOk ? "done" : ""}">
-          <div class="task-card-header">
-            <span>[1] Encontro 04 • Gráfico de Pareto (80/20)</span>
-            <span class="status-chip">${k.paretoOk ? "GARGALO IDENTIFICADO" : "ANALISAR"}</span>
-          </div>
-          <div style="color:var(--text-dim);font-size:12px;">
-            Total parado no turno: <strong>405 min</strong>. A <strong>Prensa Hidráulica 01</strong> concentra <strong>240 min (59,3%)</strong> das perdas.
-          </div>
-          <div class="task-actions">
-            <button class="hud-btn hud-btn-accent" data-kaizen-step="paretoOk">
-              ${k.paretoOk ? "✓ Prioridade Prensa 01 Confirmada" : "Confirmar Gargalo Vital (Prensa 01)"}
-            </button>
-          </div>
-        </div>
+        const p = st.prensaChecks;
+        if (p.cortinaLuz && p.bimanual && p.bandejaOleo) {
+          window.SimLab.State.completeEncounter("enc02", "ENCONTRO 02 • PRENSA NR-12 APROVADA");
+        }
+        renderSectorPanel();
+        if (window.SimLab.App) window.SimLab.App.refreshHud();
+        return;
+      }
 
-        <div class="task-card ${k.ishikawaOk ? "done" : ""}">
-          <div class="task-card-header">
-            <span>[2] Encontro 05 • Diagrama de Ishikawa (6M)</span>
-            <span class="status-chip">${k.ishikawaOk ? "CAUSA-RAIZ OK" : "PENDENTE"}</span>
-          </div>
-          <div style="color:var(--text-dim);font-size:12px;">
-            Causa-raiz mapeada em <strong>Máquina &amp; Método</strong>: desalinhamento do suporte da cortina de luz e ausência de inspeção preventiva semanal.
-          </div>
-          <div class="task-actions">
-            <button class="hud-btn hud-btn-accent" data-kaizen-step="ishikawaOk" ${!k.paretoOk ? "disabled" : ""}>
-              ${k.ishikawaOk ? "✓ Ishikawa Validado" : "Validar Causa-Raiz (6M)"}
-            </button>
-          </div>
-        </div>
+      if (action === "check-5s") {
+        const key = btn.getAttribute("data-key");
+        st.fiveSChecks[key] = true;
+        window.SimLab.State.save();
 
-        <div class="task-card ${k.plan5w2hOk ? "done" : ""}">
-          <div class="task-card-header">
-            <span>[3] Encontro 05 • Plano de Ação 5W2H</span>
-            <span class="status-chip">${k.plan5w2hOk ? "PLANO APROVADO" : "PENDENTE"}</span>
-          </div>
-          <div style="color:var(--text-dim);font-size:12px;">
-            <strong>What:</strong> Fixação rígida do sensor NR-12 + checklist autônomo.<br/>
-            <strong>Who / When:</strong> Manutenção &amp; Squad Alpha • Turno Atual.
-          </div>
-          <div class="task-actions">
-            <button class="hud-btn hud-btn-accent" data-kaizen-step="plan5w2hOk" ${!k.ishikawaOk ? "disabled" : ""}>
-              ${k.plan5w2hOk ? "✓ 5W2H Emitido" : "Aprovar Plano 5W2H"}
-            </button>
-          </div>
-        </div>
-      `;
+        const f = st.fiveSChecks;
+        if (f.seiri && f.seiton && f.seiso && f.seiketsu && f.shitsuke) {
+          window.SimLab.State.completeEncounter("enc03", "ENCONTRO 03 • PROGRAMA 5S IMPLANTADO");
+        }
+        renderSectorPanel();
+        if (window.SimLab.App) window.SimLab.App.refreshHud();
+        return;
+      }
 
-      const csvBtn = document.getElementById("btnSectorExportCsv");
-      if (csvBtn) csvBtn.addEventListener("click", () => window.SimLab.State.exportCsvFile());
+      if (action === "select-pareto") {
+        const choice = btn.getAttribute("data-choice");
+        if (choice !== "prensa01") {
+          alert("Observe o gráfico: a Célula Solda MIG representa apenas 6% das paradas. Selecione o equipamento com maior impacto acumulado (regra 80/20).");
+          return;
+        }
+        st.kaizenChecks.paretoOk = true;
+        window.SimLab.State.completeEncounter("enc04", "ENCONTRO 04 • GARGALO PARETO IDENTIFICADO");
+        window.SimLab.State.save();
+        renderSectorPanel();
+        if (window.SimLab.App) window.SimLab.App.refreshHud();
+        return;
+      }
 
-      body.querySelectorAll("[data-kaizen-step]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const step = btn.getAttribute("data-kaizen-step");
-          triggerHotspot("kaizen", step);
-        });
-      });
-    }
+      if (action === "select-ishikawa") {
+        const choice = btn.getAttribute("data-choice");
+        if (choice !== "maquina") {
+          alert("A falha ocorre por desalinhamento mecânico e vibração no sensor óptico. Selecione a causa-raiz ligada à Máquina.");
+          return;
+        }
+        st.kaizenChecks.ishikawaOk = true;
+        window.SimLab.State.save();
+        renderSectorPanel();
+        return;
+      }
+
+      if (action === "approve-5w2h") {
+        st.kaizenChecks.plan5w2hOk = true;
+        const noteTag = "[PLANO 5W2H APROVADO] Coxim antivibração na cortina NR-12 + vedação bloco Prensa 01.";
+        if (!st.fieldNotes.includes(noteTag)) {
+          st.fieldNotes = (st.fieldNotes ? st.fieldNotes + "\n\n" : "") + noteTag;
+        }
+        window.SimLab.State.completeEncounter("enc05", "BLOCO 1 CONCLUÍDO • PLANO 5W2H ATIVO");
+        window.SimLab.State.save();
+        renderSectorPanel();
+        if (window.SimLab.App) window.SimLab.App.refreshHud();
+      }
+    });
   }
+
+  document.addEventListener("DOMContentLoaded", bindPanelDelegation);
 
   window.SimLab.Labs = {
     openSector,
     closeSector,
     renderSectorPanel,
     getHotspots,
-    handleCanvasClick,
     triggerHotspot
   };
 })();
