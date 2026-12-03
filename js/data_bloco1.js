@@ -18,14 +18,14 @@ window.SimLab.DATA = {
     { id: "pareto_kit", icon: "📈", name: "Coletor OEE / Pareto", norm: "Análise de Paradas" }
   ],
 
-  /* Coordenadas normalizadas (0..1) sobre o Pátio Industrial 16:9 */
+  /* Coordenadas calibradas sobre as portas reais de assets/patio.png */
   sectors: {
     portaria: {
       id: "portaria",
       name: "Portaria SST",
       code: "SETOR-01 // NR-6",
-      x: 0.24,
-      y: 0.44,
+      x: 0.25,
+      y: 0.66,
       color: "#22d3ee",
       prompt: "Entrar na Portaria SST (Equipar EPIs)"
     },
@@ -33,8 +33,8 @@ window.SimLab.DATA = {
       id: "prensa01",
       name: "Linha A — Prensa 01",
       code: "SETOR-02 // NR-12",
-      x: 0.56,
-      y: 0.35,
+      x: 0.49,
+      y: 0.32,
       color: "#f59e0b",
       prompt: "Entrar na Linha A — Prensa 01"
     },
@@ -42,8 +42,8 @@ window.SimLab.DATA = {
       id: "almoxarifado",
       name: "Almoxarifado Central",
       code: "SETOR-03 // PROGRAMA 5S",
-      x: 0.78,
-      y: 0.58,
+      x: 0.25,
+      y: 0.36,
       color: "#38bdf8",
       prompt: "Entrar no Almoxarifado (Auditoria 5S)"
     },
@@ -51,8 +51,8 @@ window.SimLab.DATA = {
       id: "kaizen",
       name: "Sala Kaizen & Engenharia",
       code: "SETOR-04 // PARETO & 5W2H",
-      x: 0.43,
-      y: 0.72,
+      x: 0.78,
+      y: 0.44,
       color: "#10b981",
       prompt: "Entrar na Sala Kaizen"
     }
@@ -63,28 +63,28 @@ window.SimLab.DATA = {
       id: "enc01",
       title: "Encontro 01 — Integração & Segurança NR-6",
       targetSector: "portaria",
-      objective: "Vá até a Portaria SST (marcador ciano), pressione [E] e equipe os 5 EPIs obrigatórios.",
+      objective: "Vá até a Portaria SST (guarida na entrada), pressione [E] e equipe os 5 EPIs obrigatórios.",
       kpiBonus: { oee: 4, sst: 24, fluxo: 4 }
     },
     {
       id: "enc02",
       title: "Encontro 02 — Proteção de Máquinas NR-12 (Prensa 01)",
       targetSector: "prensa01",
-      objective: "Siga o GPS até a Linha A — Prensa 01, pressione [E] e valide a cortina de luz, comando bimanual e vazamento.",
+      objective: "Siga o GPS até o galpão da Linha A — Prensa 01, pressione [E] e valide a cortina de luz, comando bimanual e vazamento.",
       kpiBonus: { oee: 8, sst: 22, fluxo: 5 }
     },
     {
       id: "enc03",
       title: "Encontro 03 — Organização 5S no Almoxarifado",
       targetSector: "almoxarifado",
-      objective: "Acesse o Almoxarifado Central [E] e execute os 5 sensos (Seiri, Seiton, Seiso, Seiketsu, Shitsuke) liberando o corredor.",
+      objective: "Acesse o Almoxarifado Central [E] (área de contêineres/paletes) e execute os 5 sensos (5S).",
       kpiBonus: { oee: 9, sst: 8, fluxo: 26 }
     },
     {
       id: "enc04",
       title: "Encontro 04 — Gargalos & Pareto 80/20 (Sala Kaizen)",
       targetSector: "kaizen",
-      objective: "Vá até a Sala Kaizen [E], analise o histórico de paradas (exportável em .CSV) e identifique o gargalo vital (80/20).",
+      objective: "Vá até a Sala Kaizen [E] (porta azul sob a placa Norte Metais) e identifique o gargalo vital (80/20).",
       kpiBonus: { oee: 11, sst: 4, fluxo: 10 }
     },
     {
