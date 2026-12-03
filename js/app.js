@@ -227,7 +227,6 @@ window.SimLab.App = (function () {
 
     onClick("btn-print-report", generatePrintReport);
 
-    /* Fechar modais pelo botão X ou clique fora */
     document.querySelectorAll("[data-close]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         closeModal(btn.getAttribute("data-close"));
@@ -332,7 +331,6 @@ window.SimLab.App = (function () {
     }
   }
 
-  /* Ilustração interativa em Close-Up do Laboratório no palco principal */
   function renderLabCloseUpIllustration(buildingId) {
     var box = document.getElementById("lab-scene-container");
     if (!box) return;
@@ -347,7 +345,6 @@ window.SimLab.App = (function () {
         '<rect width="800" height="330" fill="url(#wallG)"/>' +
         '<rect y="330" width="800" height="130" fill="#cbd5e1"/>' +
         '<line x1="0" y1="330" x2="800" y2="330" stroke="#94a3b8" stroke-width="3"/>' +
-        /* Armários EPI */
         '<rect x="45" y="75" width="210" height="255" rx="10" fill="#0284c7" stroke="#0369a1" stroke-width="3"/>' +
         '<text x="150" y="105" text-anchor="middle" fill="#fff" font-weight="800" font-size="15">VESTIÁRIO NR-6</text>' +
         '<rect x="65" y="122" width="170" height="185" rx="6" fill="#e0f2fe"/>' +
@@ -355,9 +352,7 @@ window.SimLab.App = (function () {
         '<text x="150" y="215" text-anchor="middle" font-size="34">🧤 🥾</text>' +
         '<rect x="85" y="245" width="130" height="34" rx="8" fill="' + (p.epiReady ? "#10b981" : "#f59e0b") + '"/>' +
         '<text x="150" y="267" text-anchor="middle" fill="#fff" font-weight="800" font-size="13">' + (p.epiReady ? "EPIs OK ✔" : "EQUIPAR EPIs") + "</text>" +
-        /* Operador no centro */
         '<g transform="translate(320,135)">' + window.SimLab.State.renderAvatarSVG() + "</g>" +
-        /* 4 Coletores CONAMA 275 à direita */
         '<text x="635" y="105" text-anchor="middle" fill="#0f172a" font-weight="800" font-size="15">ILHA CONAMA 275</text>' +
         buildBinSVG(510, 175, "#2563eb", "PAPEL") +
         buildBinSVG(580, 175, "#dc2626", "PLÁSTICO") +
@@ -373,9 +368,7 @@ window.SimLab.App = (function () {
         '<svg viewBox="0 0 800 460" width="100%" height="100%">' +
         '<rect width="800" height="310" fill="#f1f5f9"/>' +
         '<rect y="310" width="800" height="150" fill="' + (clean ? "#dbeafe" : "#cbd5e1") + '"/>' +
-        /* Faixas 5S no piso */
         '<rect x="40" y="330" width="720" height="105" rx="8" fill="none" stroke="' + (clean ? "#10b981" : "#f59e0b") + '" stroke-width="5" stroke-dasharray="' + (clean ? "none" : "14,10") + '"/>' +
-        /* Prensa 01 (NR-12) */
         '<rect x="65" y="95" width="190" height="225" rx="12" fill="#334155"/>' +
         '<text x="160" y="125" text-anchor="middle" fill="#fff" font-weight="800" font-size="14">PRENSA 01 (LINHA A)</text>' +
         '<rect x="95" y="145" width="130" height="95" rx="6" fill="#0f172a"/>' +
@@ -383,11 +376,9 @@ window.SimLab.App = (function () {
           ? '<line x1="108" y1="152" x2="108" y2="232" stroke="#10b981" stroke-width="4"/><line x1="212" y1="152" x2="212" y2="232" stroke="#10b981" stroke-width="4"/><rect x="115" y="158" width="90" height="68" fill="rgba(16,185,129,0.22)"/><text x="160" y="197" text-anchor="middle" fill="#34d399" font-weight="800" font-size="12">CORTINA NR-12 ON</text>'
           : '<text x="160" y="196" text-anchor="middle" fill="#ef4444" font-weight="800" font-size="13">⚠️ SEM PROTEÇÃO</text>') +
         '<circle cx="160" cy="278" r="16" fill="' + (p.nr12Fixed ? "#10b981" : "#ef4444") + '"/>' +
-        /* Esteira central Linhas B e C */
         '<rect x="300" y="210" width="445" height="44" rx="10" fill="#475569"/>' +
         '<rect x="320" y="176" width="48" height="34" rx="5" fill="#f59e0b"/><rect x="430" y="176" width="48" height="34" rx="5" fill="#2563eb"/><rect x="560" y="176" width="48" height="34" rx="5" fill="#10b981"/>' +
         '<text x="522" y="237" text-anchor="middle" fill="#f8fafc" font-weight="700" font-size="13">ESTEIRA DE MONTAGEM • LINHAS B & C</text>' +
-        /* Sujeira ou Selo 5S */
         (!clean
           ? '<ellipse cx="360" cy="382" rx="44" ry="14" fill="rgba(120,53,15,0.45)"/><text x="360" y="386" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">ÓLEO / SUCATA (5S)</text>'
           : '<text x="400" y="388" text-anchor="middle" fill="#047857" font-size="15" font-weight="800">✨ CHÃO DE FÁBRICA PADRONIZADO • PROGRAMA 5S ATIVO</text>') +
@@ -401,17 +392,14 @@ window.SimLab.App = (function () {
         '<text x="400" y="42" text-anchor="middle" fill="#0f172a" font-weight="800" font-size="18">' +
         (opt ? "✅ LAYOUT CELULAR EM U • FLUXO ENXUTO (62 m/turno)" : "⚠️ LAYOUT FUNCIONAL ATUAL • DIAGRAMA ESPAGUETE (185 m/turno)") +
         "</text>" +
-        /* Porta-paletes */
         '<rect x="60" y="80" width="200" height="310" rx="12" fill="#fef3c7" stroke="#f59e0b" stroke-width="3"/>' +
         '<text x="160" y="112" text-anchor="middle" fill="#92400e" font-weight="800" font-size="14">SUPERMERCADO KANBAN</text>' +
         '<rect x="85" y="135" width="150" height="55" rx="8" fill="' + (p.almoxZoneOrganized ? "#10b981" : "#ef4444") + '"/><text x="160" y="167" text-anchor="middle" fill="#fff" font-weight="700" font-size="12">RUA A • CHAPAS 1020</text>' +
         '<rect x="85" y="210" width="150" height="55" rx="8" fill="' + (p.almoxZoneOrganized ? "#10b981" : "#f59e0b") + '"/><text x="160" y="242" text-anchor="middle" fill="#fff" font-weight="700" font-size="12">RUA B • BARRAS CNC</text>' +
         '<rect x="85" y="285" width="150" height="55" rx="8" fill="' + (p.almoxZoneOrganized ? "#10b981" : "#94a3b8") + '"/><text x="160" y="317" text-anchor="middle" fill="#fff" font-weight="700" font-size="12">RUA C • FIXADORES</text>' +
-        /* Linhas à direita */
         '<rect x="540" y="95" width="200" height="75" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/><text x="640" y="138" text-anchor="middle" fill="#1e40af" font-weight="800">LINHA A • PRENSA</text>' +
         '<rect x="540" y="200" width="200" height="75" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/><text x="640" y="243" text-anchor="middle" fill="#1e40af" font-weight="800">LINHA B • TORNO CNC</text>' +
         '<rect x="540" y="305" width="200" height="75" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/><text x="640" y="348" text-anchor="middle" fill="#1e40af" font-weight="800">LINHA C • MONTAGEM</text>' +
-        /* Linhas de fluxo */
         (opt
           ? '<path d="M260 162 L540 132 M260 237 L540 237 M260 312 L540 342" stroke="#10b981" stroke-width="5" stroke-linecap="round"/>'
           : '<path d="M260 162 L440 340 L340 120 L540 237 M260 312 L480 130 L350 350 L540 132 M260 237 L420 95 L410 380 L540 342" fill="none" stroke="#ef4444" stroke-width="3.5" stroke-dasharray="9,7"/>') +
@@ -454,7 +442,6 @@ window.SimLab.App = (function () {
     );
   }
 
-  /* Painel lateral direito quando o operador está no Parque Isométrico */
   function renderParkOverviewInspector() {
     var box = document.getElementById("inspector-panel");
     if (!box) return;
@@ -799,7 +786,6 @@ window.SimLab.App = (function () {
     }, 3400);
   }
 
-  /* Estilos complementares para os controles internos dos laboratórios */
   function injectLabInnerStyles() {
     if (document.getElementById("simlab-inner-css")) return;
     var s = document.createElement("style");
