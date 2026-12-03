@@ -3,51 +3,182 @@ window.SimLab = window.SimLab || {};
 (function () {
   let toastTimer = null;
 
-  /* Injeta automaticamente opções extras de customização do Avatar no modal de Operador */
-  function ensureAvatarCustomFields() {
-    const uniformSel = document.getElementById("inpUniformColor");
-    if (!uniformSel || document.getElementById("inpSkinTone")) return;
-    const grid = uniformSel.closest(".form-grid");
-    if (!grid) return;
+  /* Adiciona mini-retrato do Avatar no HUD superior esquerdo */
+  function ensureHudPortrait() {
+    const brandCard = document.querySelector(".brand-card");
+    if (!brandCard || document.getElementById("hudPortraitCanvas")) return;
 
-    const skinDiv = document.createElement("div");
-    skinDiv.className = "form-group";
-    skinDiv.innerHTML = `
-      <label for="inpSkinTone">Tom de Pele do Operador</label>
-      <select id="inpSkinTone">
-        <option value="#f1c7a6">Claro</option>
-        <option value="#d8a47f">Pardo / Médio</option>
-        <option value="#a46c47">Moreno</option>
-        <option value="#633c24">Retinto / Escuro</option>
-      </select>
+    const c = document.createElement("canvas");
+    c.id = "hudPortraitCanvas";
+    c.width = 96;
+    c.height = 112;
+    c.title = "Clique para customizar seu Avatar";
+    c.style.cssText =
+      "width:48px;height:56px;border-radius:4px;border:1px solid rgba(34,211,238,0.55);cursor:pointer;flex-shrink:0;background:#0f172a;";
+    c.addEventListener("click", openClipboard);
+    brandCard.insertBefore(c, brandCard.firstChild);
+  }
+
+  /* Monta o Estúdio de Criação de Avatar + Prancheta dentro do modal */
+  function ensureAvatarStudioUI() {
+    const modalBody = document.querySelector("#clipboardModal .modal-body");
+    if (!modalBody || document.getElementById("avatarStudioCard")) return;
+
+    const oldGrid = modalBody.querySelector(".form-grid");
+    if (oldGrid) oldGrid.remove();
+
+    const studio = document.createElement("div");
+    studio.id = "avatarStudioCard";
+    studio.style.cssText =
+      "display:grid;grid-template-columns:190px 1fr;gap:14px;background:rgba(15,23,42,0.75);border:1px solid rgba(148,163,184,0.22);border-radius:6px;padding:12px;";
+
+    studio.innerHTML = `
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <canvas id="studioPortraitCanvas" width="240" height="280" style="width:176px;height:205px;border-radius:6px;border:2px solid #22d3ee;box-shadow:0 8px 24px rgba(0,0,0,0.55);"></canvas>
+        <button type="button" id="btnRandomAvatar" class="hud-btn" style="width:100%;">🎲 Aleatório</button>
+      </div>
+      <div class="form-grid" style="align-content:start;">
+        <div class="form-group">
+          <label for="inpSquadName">Nome da Squad / Equipe</label>
+          <input id="inpSquadName" type="text" placeholder="Ex.: Squad Alpha - Turno A" />
+        </div>
+        <div class="form-group">
+          <label for="inpOperatorName">Nome / Matrícula</label>
+          <input id="inpOperatorName" type="text" placeholder="Ex.: Ana C. (SENAI-04)" />
+        </div>
+        <div class="form-group">
+          <label for="inpAvGender">Sexo / Biotipo</label>
+          <select id="inpAvGender">
+            <option value="female">Feminino</option>
+            <option value="male">Masculino</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="inpAvSkin">Tom de Pele</label>
+          <select id="inpAvSkin">
+            <option value="#f3c6a5">Claro</option>
+            <option value="#dca37c">Médio / Pardo</option>
+            <option value="#b97a52">Moreno</option>
+            <option value="#8d5534">Retinto Médio</option>
+            <option value="#5c351e">Retinto Escuro</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="inpAvHairStyle">Estilo de Cabelo</label>
+          <select id="inpAvHairStyle">
+            <option value="wavy">Longo Ondulado</option>
+            <option value="bun">Coque Preso (NR-12)</option>
+            <option value="short">Curto Clássico</option>
+            <option value="curly">Cacheado Volumoso</option>
+            <option value="fade">Corte Baixo / Fade</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="inpAvHairColor">Cor do Cabelo</label>
+          <select id="inpAvHairColor">
+            <option value="#1b1918">Preto Natural</option>
+            <option value="#4a2e1b">Castanho Escuro</option>
+            <option value="#b78738">Loiro Dourado</option>
+            <option value="#8f341e">Ruivo Acobreado</option>
+            <option value="#64748b">Grisalho</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="inpAvOutfit">Vestimenta / Uniforme</label>
+          <select id="inpAvOutfit">
+            <option value="harness">Camiseta + Suspensório Técnico</option>
+            <option value="coat">Jaleco Industrial</option>
+            <option value="polo">Camisa Polo Operacional</option>
+            <option value="overall">Macacão de Oficina</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="inpAvUniformColor">Cor da Roupa</label>
+          <select id="inpAvUniformColor">
+            <option value="#94a3b8">Cinza Técnico</option>
+            <option value="#1e3a5f">Azul Marinho SENAI</option>
+            <option value="#374151">Grafite Manutenção</option>
+            <option value="#14532d">Verde Qualidade / SST</option>
+            <option value="#7c2d12">Terracota Fundição</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="inpAvHelmetColor">Capacete (Função)</label>
+          <select id="inpAvHelmetColor">
+            <option value="#f97316">Laranja — Produção / Logística</option>
+            <option value="#f8fafc">Branco — Engenharia / Liderança</option>
+            <option value="#eab308">Amarelo — Operação</option>
+            <option value="#38bdf8">Azul — Manutenção</option>
+            <option value="#22c55e">Verde — Segurança / SST</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Acessórios</label>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;padding-top:4px;font-size:12px;">
+            <label style="display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="chkAvWatch" /> Relógio</label>
+            <label style="display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="chkAvBelt" /> Cinto Ferram.</label>
+            <label style="display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="chkAvBadge" /> Crachá</label>
+            <label style="display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="chkAvVest" /> Colete</label>
+          </div>
+        </div>
+      </div>
     `;
 
-    const hairDiv = document.createElement("div");
-    hairDiv.className = "form-group";
-    hairDiv.innerHTML = `
-      <label for="inpHairStyle">Estilo de Cabelo</label>
-      <select id="inpHairStyle">
-        <option value="short">Curto Clássico</option>
-        <option value="bun">Cabelo Preso / Coque (NR-12)</option>
-        <option value="fade">Corte Baixo / Fade</option>
-      </select>
-    `;
+    modalBody.insertBefore(studio, modalBody.firstChild);
 
-    const vestDiv = document.createElement("div");
-    vestDiv.className = "form-group";
-    vestDiv.innerHTML = `
-      <label for="inpVestStyle">Colete Refletivo de Segurança</label>
-      <select id="inpVestStyle">
-        <option value="auto">Automático (Ativa com EPIs NR-6)</option>
-        <option value="yellow">Verde-Limão Alta Visibilidade</option>
-        <option value="orange">Laranja Brigada / Logística</option>
-        <option value="none">Somente Jaleco Industrial</option>
-      </select>
-    `;
+    /* Pré-visualização ao vivo a cada mudança */
+    const syncPreviewFromInputs = () => {
+      const st = window.SimLab.State.get();
+      st.avatar.gender = document.getElementById("inpAvGender").value;
+      st.avatar.skinTone = document.getElementById("inpAvSkin").value;
+      st.avatar.hairStyle = document.getElementById("inpAvHairStyle").value;
+      st.avatar.hairColor = document.getElementById("inpAvHairColor").value;
+      st.avatar.outfitStyle = document.getElementById("inpAvOutfit").value;
+      st.avatar.uniformColor = document.getElementById("inpAvUniformColor").value;
+      st.avatar.helmetColor = document.getElementById("inpAvHelmetColor").value;
+      st.avatar.watch = document.getElementById("chkAvWatch").checked;
+      st.avatar.toolBelt = document.getElementById("chkAvBelt").checked;
+      st.avatar.badge = document.getElementById("chkAvBadge").checked;
+      st.avatar.vest = document.getElementById("chkAvVest").checked;
+      window.SimLab.State.save();
+      refreshPortraits();
+    };
 
-    grid.appendChild(skinDiv);
-    grid.appendChild(hairDiv);
-    grid.appendChild(vestDiv);
+    [
+      "inpAvGender",
+      "inpAvSkin",
+      "inpAvHairStyle",
+      "inpAvHairColor",
+      "inpAvOutfit",
+      "inpAvUniformColor",
+      "inpAvHelmetColor",
+      "chkAvWatch",
+      "chkAvBelt",
+      "chkAvBadge",
+      "chkAvVest"
+    ].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener("change", syncPreviewFromInputs);
+    });
+
+    document.getElementById("btnRandomAvatar").addEventListener("click", () => {
+      const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+      document.getElementById("inpAvGender").value = pick(["female", "male"]);
+      document.getElementById("inpAvSkin").value = pick(["#f3c6a5", "#dca37c", "#b97a52", "#8d5534", "#5c351e"]);
+      document.getElementById("inpAvHairStyle").value = pick(["wavy", "bun", "short", "curly", "fade"]);
+      document.getElementById("inpAvHairColor").value = pick(["#1b1918", "#4a2e1b", "#b78738", "#8f341e"]);
+      document.getElementById("inpAvOutfit").value = pick(["harness", "coat", "polo", "overall"]);
+      document.getElementById("inpAvUniformColor").value = pick(["#94a3b8", "#1e3a5f", "#374151", "#14532d", "#7c2d12"]);
+      document.getElementById("inpAvHelmetColor").value = pick(["#f97316", "#f8fafc", "#eab308", "#38bdf8", "#22c55e"]);
+      syncPreviewFromInputs();
+    });
+  }
+
+  function refreshPortraits() {
+    const st = window.SimLab.State.get();
+    if (!window.SimLab.AvatarRenderer) return;
+    window.SimLab.AvatarRenderer.drawPortrait(document.getElementById("hudPortraitCanvas"), st);
+    window.SimLab.AvatarRenderer.drawPortrait(document.getElementById("studioPortraitCanvas"), st);
   }
 
   function populateEncounters() {
@@ -69,8 +200,10 @@ window.SimLab = window.SimLab || {};
   }
 
   function refreshHud() {
+    ensureHudPortrait();
     const state = window.SimLab.State.get();
     populateEncounters();
+    refreshPortraits();
 
     const opEl = document.getElementById("hudOperatorName");
     if (opEl) {
@@ -176,15 +309,23 @@ window.SimLab = window.SimLab || {};
   }
 
   function openClipboard() {
-    ensureAvatarCustomFields();
+    ensureAvatarStudioUI();
     const state = window.SimLab.State.get();
+    const av = state.avatar;
+
     document.getElementById("inpSquadName").value = state.squadName || "";
     document.getElementById("inpOperatorName").value = state.operatorName || "";
-    document.getElementById("inpUniformColor").value = state.uniformColor || "#1e3a5f";
-    document.getElementById("inpHelmetColor").value = state.helmetColor || "#f8fafc";
-    document.getElementById("inpSkinTone").value = state.skinTone || "#d8a47f";
-    document.getElementById("inpHairStyle").value = state.hairStyle || "short";
-    document.getElementById("inpVestStyle").value = state.vestStyle || "auto";
+    document.getElementById("inpAvGender").value = av.gender || "female";
+    document.getElementById("inpAvSkin").value = av.skinTone || "#dca37c";
+    document.getElementById("inpAvHairStyle").value = av.hairStyle || "wavy";
+    document.getElementById("inpAvHairColor").value = av.hairColor || "#1b1918";
+    document.getElementById("inpAvOutfit").value = av.outfitStyle || "harness";
+    document.getElementById("inpAvUniformColor").value = av.uniformColor || "#94a3b8";
+    document.getElementById("inpAvHelmetColor").value = av.helmetColor || "#f97316";
+    document.getElementById("chkAvWatch").checked = Boolean(av.watch);
+    document.getElementById("chkAvBelt").checked = Boolean(av.toolBelt);
+    document.getElementById("chkAvBadge").checked = Boolean(av.badge);
+    document.getElementById("chkAvVest").checked = Boolean(av.vest);
     document.getElementById("inpFieldNotes").value = state.fieldNotes || "";
 
     const doneCount = Object.keys(state.completedEncounters).length;
@@ -196,6 +337,7 @@ window.SimLab = window.SimLab || {};
     `;
 
     document.getElementById("clipboardModal").classList.remove("hidden");
+    refreshPortraits();
   }
 
   function closeClipboard() {
@@ -279,14 +421,6 @@ window.SimLab = window.SimLab || {};
       const state = window.SimLab.State.get();
       state.squadName = document.getElementById("inpSquadName").value.trim() || "Squad Alpha";
       state.operatorName = document.getElementById("inpOperatorName").value.trim() || "OP-01";
-      state.uniformColor = document.getElementById("inpUniformColor").value;
-      state.helmetColor = document.getElementById("inpHelmetColor").value;
-      const skinEl = document.getElementById("inpSkinTone");
-      const hairEl = document.getElementById("inpHairStyle");
-      const vestEl = document.getElementById("inpVestStyle");
-      if (skinEl) state.skinTone = skinEl.value;
-      if (hairEl) state.hairStyle = hairEl.value;
-      if (vestEl) state.vestStyle = vestEl.value;
       state.fieldNotes = document.getElementById("inpFieldNotes").value;
       window.SimLab.State.save();
       closeClipboard();
@@ -385,7 +519,7 @@ window.SimLab = window.SimLab || {};
   }
 
   document.addEventListener("DOMContentLoaded", () => {
-    ensureAvatarCustomFields();
+    ensureHudPortrait();
     window.SimLab.State.preloadAssets(() => {
       refreshHud();
     });

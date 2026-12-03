@@ -9,14 +9,13 @@ window.SimLab = window.SimLab || {};
   let lastTs = 0;
 
   let nearestSectorId = null;
-  let nearestInteriorAction = null; // { type: 'hotspot' | 'exit', id, label }
+  let nearestInteriorAction = null;
   let pendingHotspotId = null;
   let pendingEnterSectorId = null;
 
-  /* Transição cinematográfica ao atravessar portas */
   const doorTransition = {
     active: false,
-    phase: "idle", // 'out' | 'in'
+    phase: "idle",
     alpha: 0,
     label: "",
     onMidpoint: null
@@ -59,10 +58,11 @@ window.SimLab = window.SimLab || {};
       pendingEnterSectorId = null;
       window.SimLab.Labs.openSector(sectorId);
       const state = window.SimLab.State.get();
-      state.player.x = sec.interiorSpawn.x;
-      state.player.y = sec.interiorSpawn.y;
-      state.player.targetX = sec.interiorSpawn.x;
-      state.player.targetY = sec.interiorSpawn.y;
+      const spawn = sec.interiorSpawn || { x: 0.28, y: 0.74 };
+      state.player.x = spawn.x;
+      state.player.y = spawn.y;
+      state.player.targetX = spawn.x;
+      state.player.targetY = spawn.y;
       state.player.angle = -0.35;
       window.SimLab.State.save();
     });
@@ -104,21 +104,20 @@ window.SimLab = window.SimLab || {};
       const cx = e.clientX - rect.left;
       const cy = e.clientY - rect.top;
 
-      /* ===== CLIQUE DENTRO DE UM SETOR (INTERIOR) ===== */
       if (state.activeSector) {
         const sec = window.SimLab.DATA.sectors[state.activeSector];
         const img = window.SimLab.State.getAssetImage(state.activeSector);
         const drawerShift = rect.width > 900 ? 395 : 0;
         const vp = getCoverRect(rect.width, rect.height, img, drawerShift);
+        const bounds = sec && sec.walkBounds ? sec.walkBounds : { minX: 0.16, maxX: 0.84, minY: 0.45, maxY: 0.85 };
 
-        /* Verifica clique direto em um hotspot da sala: caminha até ele e interage */
         if (window.SimLab.Labs && window.SimLab.Labs.getHotspots) {
           const hotspots = window.SimLab.Labs.getHotspots(state.activeSector);
           for (const hs of hotspots) {
             const hx = vp.x + hs.x * vp.w;
             const hy = vp.y + hs.y * vp.h;
             if (Math.hypot(cx - hx, cy - hy) <= 36) {
-              const standY = Math.min(sec.walkBounds.maxY, Math.max(sec.walkBounds.minY, hs.y + 0.05));
+              const standY = Math.min(bounds.maxY, Math.max(bounds.minY, hs.y + 0.05));
               state.player.targetX = hs.x;
               state.player.targetY = standY;
               pendingHotspotId = hs.id;
@@ -127,7 +126,6 @@ window.SimLab = window.SimLab || {};
           }
         }
 
-        /* Verifica clique na porta de saída da sala */
         if (sec && sec.interiorExit) {
           const ex = vp.x + sec.interiorExit.x * vp.w;
           const ey = vp.y + sec.interiorExit.y * vp.h;
@@ -137,8 +135,6 @@ window.SimLab = window.SimLab || {};
           }
         }
 
-        /* Caminha livremente pelo piso do interior */
-        const bounds = sec ? sec.walkBounds : { minX: 0.16, maxX: 0.84, minY: 0.45, maxY: 0.85 };
         const nx = Math.max(bounds.minX, Math.min(bounds.maxX, (cx - vp.x) / vp.w));
         const ny = Math.max(bounds.minY, Math.min(bounds.maxY, (cy - vp.y) / vp.h));
         pendingHotspotId = null;
@@ -147,12 +143,10 @@ window.SimLab = window.SimLab || {};
         return;
       }
 
-      /* ===== CLIQUE NO PÁTIO EXTERNO ===== */
       const vp = getCoverRect(rect.width, rect.height, window.SimLab.State.getAssetImage("patio"));
       const nx = Math.max(0.08, Math.min(0.92, (cx - vp.x) / vp.w));
       const ny = Math.max(0.14, Math.min(0.90, (cy - vp.y) / vp.h));
 
-      /* Se clicou diretamente em uma porta/marcador de setor, caminha até a porta e entra */
       let clickedSector = null;
       Object.values(window.SimLab.DATA.sectors).forEach((sec) => {
         const sx = vp.x + sec.x * vp.w;
@@ -245,14 +239,12 @@ window.SimLab = window.SimLab || {};
     const state = window.SimLab.State.get();
     const p = state.player;
 
-    /* ===== SIMULAÇÃO DENTRO DE UM SETOR ===== */
     if (state.activeSector) {
       nearestSectorId = null;
       const sec = window.SimLab.DATA.sectors[state.activeSector];
-      const bounds = sec ? sec.walkBounds : { minX: 0.16, maxX: 0.84, minY: 0.45, maxY: 0.85 };
+      const bounds = sec && sec.walkBounds ? sec.walkBounds : { minX: 0.16, maxX: 0.84, minY: 0.45, maxY: 0.85 };
       movePlayer(dt, bounds, 0.25);
 
-      /* Dispara hotspot se clicou nele e já chegou perto */
       if (pendingHotspotId) {
         const hsList = window.SimLab.Labs.getHotspots(state.activeSector);
         const targetHs = hsList.find((h) => h.id === pendingHotspotId);
@@ -263,7 +255,6 @@ window.SimLab = window.SimLab || {};
         }
       }
 
-      /* Verifica proximidade com pontos da sala ou com a porta de saída */
       let foundAction = null;
       if (sec && sec.interiorExit) {
         const dExit = Math.hypot(p.x - sec.interiorExit.x, p.y - sec.interiorExit.y);
@@ -289,7 +280,6 @@ window.SimLab = window.SimLab || {};
       return;
     }
 
-    /* ===== SIMULAÇÃO NO PÁTIO EXTERNO ===== */
     nearestInteriorAction = null;
     movePlayer(dt, { minX: 0.08, maxX: 0.92, minY: 0.14, maxY: 0.90 }, 0.22);
 
@@ -369,6 +359,18 @@ window.SimLab = window.SimLab || {};
     }
   }
 
+  function drawDestinationMarker(destPos, player) {
+    const dDest = Math.hypot(player.targetX - player.x, player.targetY - player.y);
+    if (dDest <= 0.015) return;
+    ctx.save();
+    ctx.strokeStyle = "rgba(34, 211, 238, 0.8)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(destPos.x, destPos.y, 13, 6.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function drawExteriorYard(cw, ch, timeSec) {
     const state = window.SimLab.State.get();
     const img = window.SimLab.State.getAssetImage("patio");
@@ -390,7 +392,6 @@ window.SimLab = window.SimLab || {};
       y: vp.y + ny * vp.h
     });
 
-    /* Rota GPS no piso até a porta do encontro ativo */
     const enc = window.SimLab.DATA.encounters[state.activeEncounterIdx];
     const targetSec = enc ? window.SimLab.DATA.sectors[enc.targetSector] : null;
     const pPos = toScreen(state.player.x, state.player.y);
@@ -409,7 +410,6 @@ window.SimLab = window.SimLab || {};
       ctx.restore();
     }
 
-    /* Portais de Entrada dos 4 Setores */
     Object.values(window.SimLab.DATA.sectors).forEach((sec) => {
       const pos = toScreen(sec.x, sec.y);
       const isTarget = targetSec && targetSec.id === sec.id;
@@ -457,275 +457,7 @@ window.SimLab = window.SimLab || {};
     });
 
     drawDestinationMarker(toScreen(state.player.targetX, state.player.targetY), state.player);
-    drawOperator(pPos.x, pPos.y, state, timeSec, 1.0);
-  }
-
-  function drawDestinationMarker(destPos, player) {
-    const dDest = Math.hypot(player.targetX - player.x, player.targetY - player.y);
-    if (dDest <= 0.015) return;
-    ctx.save();
-    ctx.strokeStyle = "rgba(34, 211, 238, 0.8)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(destPos.x, destPos.y, 13, 6.5, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  function shadeHex(hex, amount) {
-    const clean = (hex || "#1e3a5f").replace("#", "");
-    const num = parseInt(clean, 16);
-    if (Number.isNaN(num)) return hex;
-    const r = Math.max(0, Math.min(255, ((num >> 16) & 255) + amount));
-    const g = Math.max(0, Math.min(255, ((num >> 8) & 255) + amount));
-    const b = Math.max(0, Math.min(255, (num & 255) + amount));
-    return `rgb(${r}, ${g}, ${b})`;
-  }
-
-  /* Avatar 2.5D Articulado com Proporções Realistas e Customização */
-  function drawOperator(x, y, state, timeSec, scale) {
-    const s = scale || 1.0;
-    const walking = state.player.walkCycle > 0;
-    const stride = walking ? Math.sin(state.player.walkCycle) : 0;
-    const bob = walking ? Math.abs(Math.cos(state.player.walkCycle)) * 2.2 : 0;
-    const facingLeft = Math.cos(state.player.angle) < -0.15;
-    const dir = facingLeft ? -1 : 1;
-
-    const uniform = state.uniformColor || "#1e3a5f";
-    const uniformDark = shadeHex(uniform, -26);
-    const uniformLight = shadeHex(uniform, 22);
-    const skin = state.skinTone || "#d8a47f";
-    const skinDark = shadeHex(skin, -24);
-
-    const epiCount = window.SimLab.State.getEpiCount();
-    const showVest =
-      state.vestStyle === "yellow" ||
-      state.vestStyle === "orange" ||
-      (state.vestStyle === "auto" && epiCount >= 3);
-    const vestColor = state.vestStyle === "orange" ? "#ea580c" : "#84cc16";
-
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(s, s);
-
-    /* Sombra realista de contato no piso */
-    const shadowGrad = ctx.createRadialGradient(0, 2, 2, 0, 2, 18);
-    shadowGrad.addColorStop(0, "rgba(0, 0, 0, 0.58)");
-    shadowGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
-    ctx.fillStyle = shadowGrad;
-    ctx.beginPath();
-    ctx.ellipse(0, 2, 18, 8.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.translate(0, -bob);
-
-    /* ===== PERNAS & BOTINAS NR-6 ARTICULADAS ===== */
-    const drawLeg = (hipX, swing, isBack) => {
-      const footX = hipX + swing * 6.5 * dir;
-      const footY = -Math.max(0, -swing * 3.0);
-      const kneeX = (hipX + footX) * 0.5 + 2.2 * dir;
-      const kneeY = -11 + footY * 0.4;
-
-      ctx.strokeStyle = isBack ? uniformDark : uniform;
-      ctx.lineWidth = 5.2;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(hipX, -20);
-      ctx.lineTo(kneeX, kneeY);
-      ctx.lineTo(footX, footY - 3);
-      ctx.stroke();
-
-      /* Botina de segurança */
-      ctx.fillStyle = state.equippedEpis.botina ? "#111827" : "#334155";
-      ctx.beginPath();
-      ctx.roundRect(footX - 3.5, footY - 4.5, 8.5, 5, 2);
-      ctx.fill();
-
-      if (state.equippedEpis.botina) {
-        /* Biqueira reforçada e detalhe refletivo */
-        ctx.fillStyle = "#f59e0b";
-        ctx.fillRect(footX + (dir > 0 ? 2.5 : -3.5), footY - 3.5, 2.5, 3);
-      }
-    };
-
-    drawLeg(-3.2 * dir, -stride, true);
-    drawLeg(3.2 * dir, stride, false);
-
-    /* ===== BRAÇO DE TRÁS ===== */
-    const drawArm = (shoulderX, swing, isBack) => {
-      const handX = shoulderX - swing * 6.5 * dir;
-      const handY = -20 - Math.abs(swing) * 1.5;
-      const elbowX = (shoulderX + handX) * 0.5 - 1.8 * dir;
-      const elbowY = -28;
-
-      ctx.strokeStyle = isBack ? uniformDark : uniformLight;
-      ctx.lineWidth = 4.4;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(shoulderX, -36);
-      ctx.lineTo(elbowX, elbowY);
-      ctx.lineTo(handX, handY);
-      ctx.stroke();
-
-      /* Mão / Luva NR-6 */
-      ctx.fillStyle = state.equippedEpis.luvas ? "#f59e0b" : skin;
-      ctx.beginPath();
-      ctx.arc(handX, handY, 2.8, 0, Math.PI * 2);
-      ctx.fill();
-    };
-
-    drawArm(-7.5 * dir, stride, true);
-
-    /* ===== TRONCO & JALECO INDUSTRIAL ===== */
-    const torsoGrad = ctx.createLinearGradient(-10, -39, 10, -19);
-    torsoGrad.addColorStop(0, uniformLight);
-    torsoGrad.addColorStop(1, uniformDark);
-    ctx.fillStyle = torsoGrad;
-    ctx.strokeStyle = "#090d14";
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.roundRect(-8.5, -39, 17, 20, [5, 5, 3, 3]);
-    ctx.fill();
-    ctx.stroke();
-
-    /* Colete de alta visibilidade com faixas prata */
-    if (showVest) {
-      ctx.fillStyle = vestColor;
-      ctx.beginPath();
-      ctx.roundRect(-8.2, -38.5, 16.4, 18.5, [4, 4, 2, 2]);
-      ctx.fill();
-
-      /* Abertura frontal do jaleco */
-      ctx.fillStyle = uniformDark;
-      ctx.fillRect(-1.2, -38.5, 2.4, 18.5);
-
-      /* Faixas refletivas */
-      ctx.fillStyle = "#e2e8f0";
-      ctx.fillRect(-8, -31, 16, 2.2);
-      ctx.fillRect(-8, -25, 16, 2.2);
-    }
-
-    /* Crachá funcional no peito */
-    ctx.fillStyle = "#f8fafc";
-    ctx.fillRect(2.5 * dir - 1.5, -34, 3.2, 4.2);
-    ctx.fillStyle = "#0284c7";
-    ctx.fillRect(2.5 * dir - 1.5, -34, 3.2, 1.3);
-
-    /* Cinto industrial */
-    ctx.fillStyle = "#0f172a";
-    ctx.fillRect(-8.2, -21, 16.4, 2.4);
-
-    /* ===== PESCOÇO E CABEÇA ===== */
-    ctx.fillStyle = skinDark;
-    ctx.fillRect(-2.4, -42, 4.8, 4);
-
-    const headGrad = ctx.createRadialGradient(-2 * dir, -49, 1, 0, -47, 8);
-    headGrad.addColorStop(0, skin);
-    headGrad.addColorStop(1, skinDark);
-    ctx.fillStyle = headGrad;
-    ctx.beginPath();
-    ctx.arc(0, -47.5, 6.8, 0, Math.PI * 2);
-    ctx.fill();
-
-    /* Cabelo (quando sem capacete ou aparecendo na nuca) */
-    const hairStyle = state.hairStyle || "short";
-    ctx.fillStyle = "#1c1917";
-    if (!state.equippedEpis.capacete) {
-      if (hairStyle === "bun") {
-        ctx.beginPath();
-        ctx.arc(-6.8 * dir, -50, 3.2, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.beginPath();
-      ctx.arc(0, -48.5, 7.0, Math.PI * 0.95, Math.PI * 2.05);
-      ctx.fill();
-    } else if (hairStyle === "bun") {
-      ctx.beginPath();
-      ctx.arc(-7.2 * dir, -48, 3.0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    /* Olho / Expressão discreta voltada para a direção do passo */
-    ctx.fillStyle = "#0f172a";
-    ctx.beginPath();
-    ctx.arc(3.4 * dir, -47.5, 1.1, 0, Math.PI * 2);
-    ctx.fill();
-
-    /* Óculos de Segurança Ampla Visão (NR-6) */
-    if (state.equippedEpis.oculos) {
-      ctx.fillStyle = "rgba(56, 189, 248, 0.85)";
-      ctx.strokeStyle = "#0f172a";
-      ctx.lineWidth = 0.9;
-      ctx.beginPath();
-      ctx.roundRect(dir > 0 ? -1.5 : -6.5, -49.6, 8.2, 3.4, 1.2);
-      ctx.fill();
-      ctx.stroke();
-
-      /* Brilho na lente */
-      ctx.fillStyle = "rgba(255, 255, 255, 0.65)";
-      ctx.fillRect(dir > 0 ? 0.5 : -4.5, -49.0, 3.2, 1.0);
-    }
-
-    /* Abafador Auricular (NR-6 / NR-15) */
-    if (state.equippedEpis.auricular) {
-      ctx.strokeStyle = "#1e293b";
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.arc(0, -48, 7.6, Math.PI, 0);
-      ctx.stroke();
-
-      ctx.fillStyle = "#dc2626";
-      ctx.strokeStyle = "#0f172a";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.roundRect(-2.8, -50.2, 5.2, 6.2, 2);
-      ctx.fill();
-      ctx.stroke();
-    }
-
-    /* Capacete de Segurança 3D com Aba Frontal (NR-6) */
-    if (state.equippedEpis.capacete) {
-      const helmet = state.helmetColor || "#f8fafc";
-      const helmetDark = shadeHex(helmet, -32);
-      const hGrad = ctx.createLinearGradient(-7, -56, 7, -49);
-      hGrad.addColorStop(0, helmet);
-      hGrad.addColorStop(1, helmetDark);
-
-      ctx.fillStyle = hGrad;
-      ctx.strokeStyle = "#0f172a";
-      ctx.lineWidth = 1.1;
-      ctx.beginPath();
-      ctx.arc(0, -50.5, 7.6, Math.PI, 0);
-      /* Aba frontal direcionada */
-      ctx.lineTo(dir > 0 ? 10.5 : 7.8, -49.8);
-      ctx.lineTo(dir > 0 ? -7.8 : -10.5, -49.8);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      /* Nervura superior do capacete */
-      ctx.strokeStyle = "rgba(255,255,255,0.45)";
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(-2, -57.5);
-      ctx.lineTo(2, -57.5);
-      ctx.stroke();
-    }
-
-    /* ===== BRAÇO DA FRENTE ===== */
-    drawArm(7.5 * dir, -stride, false);
-
-    /* Indicador tático discreto acima do jogador */
-    const pulse = 0.5 + 0.5 * Math.sin(timeSec * 3.5);
-    ctx.fillStyle = `rgba(34, 211, 238, ${0.65 + pulse * 0.35})`;
-    ctx.beginPath();
-    ctx.moveTo(0, -61);
-    ctx.lineTo(-4, -66);
-    ctx.lineTo(4, -66);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.restore();
+    window.SimLab.AvatarRenderer.drawWorldCharacter(ctx, pPos.x, pPos.y, state, timeSec, 1.05);
   }
 
   function drawInteriorSector(cw, ch, timeSec) {
@@ -752,7 +484,6 @@ window.SimLab = window.SimLab || {};
       y: vp.y + ny * vp.h
     });
 
-    /* Portal da Porta de Saída de volta ao Pátio */
     if (sec && sec.interiorExit) {
       const exitPos = toScreen(sec.interiorExit.x, sec.interiorExit.y);
       const isNearExit = nearestInteriorAction && nearestInteriorAction.type === "exit";
@@ -787,7 +518,6 @@ window.SimLab = window.SimLab || {};
       ctx.restore();
     }
 
-    /* Pontos Interativos (Hotspots) no interior */
     if (window.SimLab.Labs && window.SimLab.Labs.getHotspots) {
       const hotspots = window.SimLab.Labs.getHotspots(sectorId);
       hotspots.forEach((hs, index) => {
@@ -832,10 +562,9 @@ window.SimLab = window.SimLab || {};
       });
     }
 
-    /* Destino do clique + Avatar 2.5D caminhando dentro da sala */
     const pPos = toScreen(state.player.x, state.player.y);
     drawDestinationMarker(toScreen(state.player.targetX, state.player.targetY), state.player);
-    drawOperator(pPos.x, pPos.y, state, timeSec, 1.48);
+    window.SimLab.AvatarRenderer.drawWorldCharacter(ctx, pPos.x, pPos.y, state, timeSec, 1.55);
   }
 
   function drawDoorTransitionOverlay(cw, ch) {
