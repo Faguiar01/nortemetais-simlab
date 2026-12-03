@@ -3,341 +3,223 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NorteMetais SimLab 4.0 • Parque Industrial Interativo</title>
-  <link rel="stylesheet" href="css/style.css" />
+  <title>NorteMetais SimLab 4.0 — Central Tática Industrial</title>
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <div id="hudRoot" class="sim-viewport">
+    <!-- Canvas Principal 2.5D (Pátio e Interiores Realistas) -->
+    <canvas id="simCanvas"></canvas>
 
-  <!-- =========================================================
-       TELA 1: CRIAÇÃO DE AVATAR & IDENTIFICAÇÃO DA SQUAD
-       ========================================================= -->
-  <section id="avatar-screen" class="avatar-screen">
-    <div class="avatar-card">
-      <div class="avatar-header">
-        <div class="brand-badge">
-          <span class="brand-dot"></span>
-          <span>NorteMetais SimLab 4.0</span>
-        </div>
-        <h1>Monte seu Operador para entrar na Planta</h1>
-        <p>Personalize seu avatar em segundos. Ele vai caminhar pelo parque industrial e reagir às melhorias que sua squad aplicar ao longo dos encontros.</p>
-      </div>
-
-      <div class="avatar-grid">
-        <!-- Pré-visualização ao vivo do Avatar -->
-        <div class="avatar-preview-box">
-          <div class="preview-stage">
-            <div id="avatar-preview-svg" class="avatar-svg-holder"></div>
-          </div>
-          <div class="preview-status-pill">
-            <span class="status-icon">⚠️</span>
-            <span>Sem EPIs — Equipar na Portaria (NR-6)</span>
-          </div>
-          <p class="preview-caption" id="preview-name-label">Aprendiz • Squad Alfa</p>
-        </div>
-
-        <!-- Controles de customização -->
-        <div class="avatar-form">
-          <div class="form-row-3">
-            <div class="field">
-              <label for="input-name">Seu Nome</label>
-              <input id="input-name" type="text" placeholder="Ex.: Lucas Silva" maxlength="28" />
-            </div>
-            <div class="field">
-              <label for="input-squad">Squad / Equipe</label>
-              <input id="input-squad" type="text" placeholder="Ex.: Squad Alfa" maxlength="24" />
-            </div>
-            <div class="field">
-              <label for="input-class">Turma</label>
-              <input id="input-class" type="text" placeholder="Ex.: APR-2026" maxlength="20" />
-            </div>
-          </div>
-
-          <div class="customizer-group">
-            <label>Tom de Pele</label>
-            <div id="opt-skin" class="swatch-row"></div>
-          </div>
-
-          <div class="customizer-row-2">
-            <div class="customizer-group">
-              <label>Estilo de Cabelo</label>
-              <div id="opt-hair-style" class="pill-row"></div>
-            </div>
-            <div class="customizer-group">
-              <label>Cor do Cabelo</label>
-              <div id="opt-hair-color" class="swatch-row"></div>
-            </div>
-          </div>
-
-          <div class="customizer-row-2">
-            <div class="customizer-group">
-              <label>Cor do Uniforme</label>
-              <div id="opt-uniform" class="swatch-row"></div>
-            </div>
-            <div class="customizer-group">
-              <label>Acessório</label>
-              <div id="opt-accessory" class="pill-row"></div>
-            </div>
-          </div>
-
-          <div class="avatar-actions">
-            <button id="btn-start-sim" class="btn btn-primary btn-lg">
-              Entrar no Parque Industrial →
-            </button>
-            <button id="btn-load-json-start" class="btn btn-outline">
-              📂 Carregar Turno (.JSON)
-            </button>
-            <input id="file-import-json" type="file" accept=".json" hidden />
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- =========================================================
-       APLICAÇÃO PRINCIPAL: PARQUE ISOMÉTRICO + LABS + PAINEL
-       ========================================================= -->
-  <div id="app-shell" class="app-shell hidden">
-
-    <!-- TOP HUD BAR -->
-    <header class="topbar">
-      <div class="topbar-left">
-        <div class="logo-chip">
-          <span class="logo-mark">NM</span>
-          <div class="logo-text">
-            <strong>NorteMetais</strong>
-            <span>SimLab 4.0</span>
-          </div>
-        </div>
-
-        <button id="encounter-badge" class="encounter-pill" title="Trocar ou desbloquear encontro">
-          <span class="enc-dot"></span>
-          <span id="enc-badge-label">Enc. 1 • Diagnóstico</span>
-          <span class="enc-caret">▾</span>
-        </button>
-
-        <button id="btn-edit-avatar" class="user-chip" title="Editar Avatar e Dados da Squad">
-          <div id="hud-avatar-mini" class="hud-avatar-mini"></div>
-          <div class="user-chip-text">
-            <strong id="hud-user-name">Aprendiz</strong>
-            <span id="hud-user-squad">Squad Alfa</span>
-          </div>
-        </button>
-      </div>
-
-      <!-- MEDIDORES CIRCULARES (KPIs GLOBAIS DA FÁBRICA) -->
-      <div class="topbar-gauges">
-        <div class="kpi-gauge" title="Eficiência Global das Linhas A, B e C">
-          <svg viewBox="0 0 44 44" class="gauge-svg">
-            <circle class="gauge-track" cx="22" cy="22" r="18"></circle>
-            <circle id="ring-oee" class="gauge-fill fill-blue" cx="22" cy="22" r="18"></circle>
-          </svg>
-          <div class="kpi-meta">
-            <strong id="val-oee">52%</strong>
-            <span>OEE</span>
-          </div>
-        </div>
-
-        <div class="kpi-gauge" title="Conformidade SST, EPI (NR-6) e 5S">
-          <svg viewBox="0 0 44 44" class="gauge-svg">
-            <circle class="gauge-track" cx="22" cy="22" r="18"></circle>
-            <circle id="ring-sst" class="gauge-fill fill-green" cx="22" cy="22" r="18"></circle>
-          </svg>
-          <div class="kpi-meta">
-            <strong id="val-sst">28%</strong>
-            <span>SST / 5S</span>
-          </div>
-        </div>
-
-        <div class="kpi-gauge" title="Fluidez Logística e Ergonomia">
-          <svg viewBox="0 0 44 44" class="gauge-svg">
-            <circle class="gauge-track" cx="22" cy="22" r="18"></circle>
-            <circle id="ring-flow" class="gauge-fill fill-amber" cx="22" cy="22" r="18"></circle>
-          </svg>
-          <div class="kpi-meta">
-            <strong id="val-flow">40%</strong>
-            <span>Fluxo</span>
-          </div>
+    <!-- HUD Superior Esquerdo: Identidade, Squad e Ações Rápidas -->
+    <header class="hud-top-left">
+      <div class="brand-card">
+        <div class="brand-tag">NORTEMETAIS // SIMLAB 4.0</div>
+        <div class="squad-row">
+          <span id="hudOperatorName" class="op-badge">OP-01 • TÉCNICO</span>
+          <button id="btnOpenAvatar" class="hud-btn hud-btn-ghost" title="Configurar Operador e Squad">
+            👤 Operador
+          </button>
         </div>
       </div>
 
-      <!-- AÇÕES SUPERIORES -->
-      <div class="topbar-right">
-        <button id="btn-open-clipboard" class="btn btn-amber">
-          📋 Prancheta
-          <span id="clipboard-badge" class="pill-count">0/0</span>
+      <div class="toolbar-card">
+        <label for="encounterSelect" class="sr-only">Encontro Ativo</label>
+        <select id="encounterSelect" class="hud-select" title="Selecionar Encontro do Bloco 1"></select>
+
+        <button id="btnOpenWheel" class="hud-btn hud-btn-accent" title="Abrir Roda de EPIs e Ferramentas [TAB]">
+          ⚙️ Roda Tática [TAB]
         </button>
-        <button id="btn-open-unlock" class="btn btn-soft" title="Desbloquear novo encontro com código">
-          🔑 Encontros
+        <button id="btnOpenClipboard" class="hud-btn" title="Abrir Prancheta Híbrida [P]">
+          📋 Prancheta [P]
         </button>
-        <button id="btn-open-teacher" class="btn btn-ghost" title="Painel do Instrutor">
+        <button id="btnSaveJson" class="hud-btn" title="Salvar Progresso do Turno (.JSON)">
+          💾 Salvar (.JSON)
+        </button>
+        <button id="btnLoadJson" class="hud-btn" title="Carregar Turno Salvo (.JSON)">
+          📂 Carregar
+        </button>
+        <input type="file" id="fileLoadJson" accept=".json" hidden />
+        <button id="btnExportCsv" class="hud-btn" title="Exportar Tabela de Paradas para Excel (.CSV)">
+          📊 Paradas (.CSV)
+        </button>
+        <button id="btnOpenTeacher" class="hud-btn hud-btn-ghost" title="Painel de Acompanhamento Docente">
           🎓 Docente
         </button>
       </div>
     </header>
 
-    <!-- ÁREA DE TRABALHO PRINCIPAL (ESQUERDA: CENA | DIREITA: PAINEL ILUSTRADO) -->
-    <main class="workspace">
+    <!-- HUD Superior Direito: Telemetria Industrial Estilo GTA V -->
+    <aside class="hud-top-right" aria-label="Telemetria da Planta">
+      <div class="telemetry-header">
+        <span id="hudSectorLabel" class="sector-pill">PÁTIO EXTERNO</span>
+        <span id="hudClock" class="clock-pill">TURNO 01 • 07:15</span>
+      </div>
 
-      <!-- PALCO PRINCIPAL (ALTERNA ENTRE PARQUE ISOMÉTRICO E LABORATÓRIO CLOSE-UP) -->
-      <section class="stage-area">
-
-        <!-- VIEW A: PARQUE INDUSTRIAL ISOMÉTRICO -->
-        <div id="park-view" class="park-view">
-          <canvas id="park-canvas"></canvas>
-
-          <!-- Faixa superior flutuante de status -->
-          <div class="park-hud-top">
-            <div id="chip-epi" class="hud-chip chip-danger">
-              🦺 EPI NR-6: Pendente (Ir à Portaria)
-            </div>
-            <div id="chip-shift" class="hud-chip chip-warn">
-              🏭 Turno: Diagnóstico
-            </div>
-            <div id="chip-hint" class="hud-chip chip-info">
-              Clique no chão ou use WASD para caminhar até um prédio
-            </div>
-          </div>
-
-          <!-- Botão contextual quando o avatar chega perto de um prédio -->
-          <div id="park-enter-bar" class="park-enter-bar hidden">
-            <div class="enter-info">
-              <span id="enter-building-icon" class="enter-icon">🏢</span>
-              <div>
-                <strong id="enter-building-name">Portaria & Central SST</strong>
-                <small id="enter-building-desc">Vestiário EPI (NR-6) e Central CONAMA 275</small>
-              </div>
-            </div>
-            <button id="btn-enter-building" class="btn btn-primary">
-              Entrar no Laboratório [E]
-            </button>
-          </div>
-
-          <!-- Barra inferior: atalho rápido dos 6 prédios + camadas visuais -->
-          <div class="park-hud-bottom">
-            <div id="quick-buildings" class="quick-buildings"></div>
-            <div class="overlay-toggles">
-              <button id="toggle-spaghetti" class="btn-chip" title="Mostrar/ocultar Diagrama Espaguete do fluxo">
-                🧶 Espaguete
-              </button>
-              <button id="toggle-alerts" class="btn-chip active" title="Mostrar/ocultar balões de alerta nos prédios">
-                💬 Balões
-              </button>
-            </div>
-          </div>
+      <div class="kpi-row">
+        <div class="kpi-meta">
+          <span class="kpi-name">OEE GLOBAL</span>
+          <span id="valOee" class="kpi-val">52%</span>
         </div>
+        <div class="kpi-track"><div id="barOee" class="kpi-fill fill-oee" style="width: 52%"></div></div>
+      </div>
 
-        <!-- VIEW B: LABORATÓRIO INTERATIVO EM CLOSE-UP -->
-        <div id="lab-view" class="lab-view hidden">
-          <div class="lab-header">
-            <div class="lab-header-left">
-              <button id="btn-back-park" class="btn btn-soft">
-                ← Voltar ao Parque
-              </button>
-              <div class="lab-title-group">
-                <h2 id="lab-title">Portaria & Central SST</h2>
-                <span id="lab-subtitle">NR-6 • Equipamentos de Proteção Individual e CONAMA 275</span>
-              </div>
-            </div>
-            <div class="lab-header-right">
-              <span id="lab-status-pill" class="hud-chip chip-info">Selecione um ponto interativo na cena</span>
-            </div>
-          </div>
-
-          <!-- Cena ilustrada interativa (SVG vivo + hotspots clicáveis) -->
-          <div id="lab-scene-container" class="lab-scene-container"></div>
+      <div class="kpi-row">
+        <div class="kpi-meta">
+          <span class="kpi-name">SST (NR-6 / NR-12)</span>
+          <span id="valSst" class="kpi-val">28%</span>
         </div>
-      </section>
+        <div class="kpi-track"><div id="barSst" class="kpi-fill fill-sst" style="width: 28%"></div></div>
+      </div>
 
-      <!-- PAINEL LATERAL DIREITO (CLOSE-UP / GUIA VISUAL / ENTRADA DE RESULTADOS) -->
-      <aside class="side-panel">
-        <div id="inspector-panel" class="inspector-panel">
-          <!-- Conteúdo dinâmico renderizado por app.js / labs_bloco1.js -->
+      <div class="kpi-row">
+        <div class="kpi-meta">
+          <span class="kpi-name">FLUXO / 5S</span>
+          <span id="valFluxo" class="kpi-val">40%</span>
         </div>
-      </aside>
+        <div class="kpi-track"><div id="barFluxo" class="kpi-fill fill-fluxo" style="width: 40%"></div></div>
+      </div>
 
-    </main>
-  </div>
+      <div class="epi-strip" id="hudEpiStrip" title="Status dos EPIs NR-6">
+        EPIs NR-6: <strong>0/5</strong>
+      </div>
+    </aside>
 
-  <!-- =========================================================
-       MODAL 1: PRANCHETA HÍBRIDA DO ENCONTRO (OFFLINE + SIMLAB)
-       ========================================================= -->
-  <div id="modal-clipboard" class="modal-backdrop hidden">
-    <div class="modal-box modal-xl">
-      <div class="modal-header">
+    <!-- HUD Inferior Esquerdo: Minimapa Radar + GPS -->
+    <section class="hud-bottom-left" aria-label="Radar Tático">
+      <div class="radar-frame">
+        <canvas id="radarCanvas" width="240" height="145"></canvas>
+        <div class="radar-footer">
+          <span class="gps-dot"></span>
+          <span id="hudGpsTarget">GPS: PORTARIA SST</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- HUD Inferior Central: Prompt de Interação [E] + Faixa de Missão -->
+    <section class="hud-bottom-center">
+      <div id="actionPrompt" class="action-prompt hidden">
+        <span class="key-cap">E</span>
+        <span id="actionPromptText">Acessar Setor</span>
+      </div>
+
+      <div class="mission-banner">
+        <span class="mission-tag">OBJETIVO</span>
+        <span id="hudMissionText">Vá até a Portaria SST e pressione [E] para equipar os EPIs NR-6.</span>
+      </div>
+    </section>
+
+    <!-- Painel Tático Lateral (Ativo ao entrar em um Setor) -->
+    <aside id="sectorPanel" class="sector-drawer hidden" aria-label="Operações do Setor">
+      <div class="drawer-header">
         <div>
-          <span class="modal-eyebrow" id="clip-eyebrow">BLOCO 1 • ENCONTRO 1 (4H)</span>
-          <h2 id="clip-title">Prancheta da Squad — A planta não para de parar</h2>
+          <div id="sectorSubtitle" class="drawer-kicker">SETOR OPERACIONAL</div>
+          <h2 id="sectorTitle" class="drawer-title">Portaria SST</h2>
         </div>
-        <button class="modal-close" data-close="modal-clipboard">✕</button>
+        <button id="btnExitSector" class="hud-btn hud-btn-danger" title="Retornar ao Pátio [ESC]">
+          ⬅ Pátio [ESC]
+        </button>
       </div>
-      <div id="clipboard-body" class="modal-body">
-        <!-- Duas colunas: Tarefas Fora do SimLab (marcáveis) + Ações no SimLab -->
-      </div>
-      <div class="modal-footer">
-        <div class="footer-left">
-          <button id="btn-export-json-clip" class="btn btn-outline">💾 Salvar Turno (.JSON)</button>
-          <button id="btn-export-csv-clip" class="btn btn-outline">📊 Exportar Paradas (.CSV)</button>
+      <div id="sectorBody" class="drawer-body"></div>
+    </aside>
+
+    <!-- Banner Cinematográfico de Missão Concluída -->
+    <div id="missionToast" class="mission-toast hidden">
+      <div class="toast-kicker">ORDEM DE SERVIÇO CONCLUÍDA</div>
+      <div id="missionToastTitle" class="toast-title">SEGURANÇA NR-6 VALIDADA</div>
+      <div id="missionToastDelta" class="toast-delta">+22% SST • +5% OEE</div>
+    </div>
+
+    <!-- Roda Tática de EPIs e Ferramentas (Weapon Wheel) -->
+    <div id="wheelOverlay" class="modal-backdrop hidden">
+      <div class="wheel-container">
+        <div class="wheel-header">
+          <span class="drawer-kicker">SELETOR TÁTICO DE CAMPO [TAB]</span>
+          <h3>Equipamentos de Proteção (NR-6) &amp; Ferramentas</h3>
+          <p>Clique nos itens para equipar/desequipar ou selecionar sua ferramenta ativa.</p>
         </div>
-        <div class="footer-right">
-          <button id="btn-print-report" class="btn btn-primary">🖨️ Gerar Comprovante (PDF)</button>
+        <div id="wheelGrid" class="wheel-grid"></div>
+        <div class="wheel-footer">
+          <button id="btnEquipAllEpi" class="hud-btn hud-btn-accent">⚡ Equipar Kit NR-6 Completo</button>
+          <button id="btnCloseWheel" class="hud-btn">Fechar [TAB / ESC]</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Prancheta Híbrida + Cadastro de Operador/Squad -->
+    <div id="clipboardModal" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <div class="drawer-kicker">REGISTRO DE TURNO &amp; IDENTIFICAÇÃO</div>
+            <h3>Prancheta Técnica da Squad</h3>
+          </div>
+          <button id="btnCloseClipboard" class="hud-btn">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="inpSquadName">Nome da Squad / Equipe</label>
+              <input id="inpSquadName" type="text" placeholder="Ex.: Squad Alpha - Turno A" />
+            </div>
+            <div class="form-group">
+              <label for="inpOperatorName">Nome / Matrícula do Operador</label>
+              <input id="inpOperatorName" type="text" placeholder="Ex.: Lucas M. (SENAI-04)" />
+            </div>
+            <div class="form-group">
+              <label for="inpUniformColor">Cor do Uniforme Industrial</label>
+              <select id="inpUniformColor">
+                <option value="#1e3a5f">Azul Marinho Industrial</option>
+                <option value="#374151">Grafite Manutenção</option>
+                <option value="#14532d">Verde Segurança / Qualidade</option>
+                <option value="#7c2d12">Terracota Fundição / Prensa</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="inpHelmetColor">Capacete (Função)</label>
+              <select id="inpHelmetColor">
+                <option value="#f8fafc">Branco — Engenharia / Liderança</option>
+                <option value="#eab308">Amarelo — Operação / Produção</option>
+                <option value="#38bdf8">Azul — Manutenção Industrial</option>
+                <option value="#22c55e">Verde — Segurança / SST</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="inpFieldNotes">Diário de Bordo / Observações de Campo (5S, NR-12, Gargalos)</label>
+            <textarea id="inpFieldNotes" rows="5" placeholder="Registre aqui as anomalias encontradas, causas-raiz e ações propostas pela squad..."></textarea>
+          </div>
+
+          <div id="clipboardSummary" class="summary-box"></div>
+        </div>
+        <div class="modal-footer">
+          <button id="btnSaveClipboard" class="hud-btn hud-btn-accent">Salvar Registro</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Painel Docente -->
+    <div id="teacherModal" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <div class="drawer-kicker">CONTROLE DO INSTRUTOR SENAI</div>
+            <h3>Painel Docente — Bloco 1 (Encontros 01 a 05)</h3>
+          </div>
+          <button id="btnCloseTeacher" class="hud-btn">✕</button>
+        </div>
+        <div class="modal-body">
+          <div id="teacherStats" class="summary-box"></div>
+          <div class="teacher-actions">
+            <button id="btnUnlockAll" class="hud-btn hud-btn-accent">🔓 Liberar Todos os Encontros (01–05)</button>
+            <button id="btnResetShift" class="hud-btn hud-btn-danger">🔄 Reiniciar Turno Atual</button>
+          </div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- =========================================================
-       MODAL 2: CENTRAL DE ENCONTROS & TRAVA DOCENTE
-       ========================================================= -->
-  <div id="modal-unlock" class="modal-backdrop hidden">
-    <div class="modal-box modal-lg">
-      <div class="modal-header">
-        <div>
-          <span class="modal-eyebrow">TRILHA DO CURSO • 20 ENCONTROS</span>
-          <h2>Central de Encontros & Liberação</h2>
-        </div>
-        <button class="modal-close" data-close="modal-unlock">✕</button>
-      </div>
-      <div class="modal-body">
-        <div class="unlock-code-bar">
-          <div class="unlock-input-group">
-            <label for="input-unlock-code">Código de liberação passado pelo instrutor:</label>
-            <div class="unlock-row">
-              <input id="input-unlock-code" type="text" placeholder="Ex.: E02-SST" autocomplete="off" />
-              <button id="btn-submit-code" class="btn btn-primary">Desbloquear Encontro</button>
-            </div>
-          </div>
-          <p class="unlock-hint">Cada aula de 4h é liberada no momento certo pelo instrutor para manter o ritmo das atividades presenciais.</p>
-        </div>
-        <div id="encounters-list" class="encounters-grid"></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- =========================================================
-       MODAL 3: PAINEL DOCENTE (INSTRUTOR SENAI)
-       ========================================================= -->
-  <div id="modal-teacher" class="modal-backdrop hidden">
-    <div class="modal-box modal-md">
-      <div class="modal-header">
-        <div>
-          <span class="modal-eyebrow">ACESSO RESTRITO AO INSTRUTOR</span>
-          <h2>Painel Docente — Controle da Turma</h2>
-        </div>
-        <button class="modal-close" data-close="modal-teacher">✕</button>
-      </div>
-      <div id="teacher-body" class="modal-body">
-        <!-- Autenticação rápida PIN (SENAI) + controles de liberação e eventos -->
-      </div>
-    </div>
-  </div>
-
-  <!-- TOASTS DE FEEDBACK RÁPIDO -->
-  <div id="toast-container" class="toast-container"></div>
-
-  <!-- ÁREA EXCLUSIVA PARA IMPRESSÃO / COMPROVANTE PDF -->
-  <section id="print-report" class="print-only"></section>
-
-  <!-- SCRIPTS MODULARES (SEM DEPENDÊNCIAS EXTERNAS, 100% OFFLINE) -->
   <script src="js/data_bloco1.js"></script>
   <script src="js/state.js"></script>
   <script src="js/park_iso.js"></script>

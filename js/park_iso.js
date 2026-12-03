@@ -1,868 +1,599 @@
-/* ==========================================================================
-   NorteMetais SimLab 4.0 — Motor do Parque Industrial Isométrico 2.5D
-   ========================================================================== */
-
 window.SimLab = window.SimLab || {};
 
-window.SimLab.ParkIso = (function () {
-  var canvas = null;
-  var ctx = null;
-  var hooks = {};
-  var rafId = null;
+(function () {
+  const keys = {};
+  let canvas = null;
+  let ctx = null;
+  let radar = null;
+  let rctx = null;
+  let lastTs = 0;
+  let nearestSectorId = null;
 
-  /* Parâmetros de projeção isométrica (auto-ajustados ao tamanho do canvas) */
-  var GRID_W = 12;
-  var GRID_H = 10;
-  var tileW = 76;
-  var tileH = 38;
-  var originX = 0;
-  var originY = 0;
-  var dpr = 1;
+  /* Empilhadeira AGV em patrulha no pátio */
+  const forklift = {
+    waypoints: [
+      { x: 0.28, y: 0.56 },
+      { x: 0.68, y: 0.46 },
+      { x: 0.74, y: 0.68 },
+      { x: 0.35, y: 0.76 }
+    ],
+    wpIdx: 0,
+    x: 0.28,
+    y: 0.56,
+    angle: 0
+  };
 
-  /* Estado de interação e animação */
-  var hoveredBuilding = null;
-  var targetPos = null;
-  var pendingBuildingId = null;
-  var keysPressed = {};
-  var animTime = 0;
-  var walkPhase = 0;
-  var lastFrame = 0;
-
-  function init(canvasEl, callbacks) {
-    canvas = canvasEl;
-    if (!canvas) return;
-    ctx = canvas.getContext("2d");
-    hooks = callbacks || {};
-
-    bindEvents();
-    resize();
-    lastFrame = performance.now();
-    if (rafId) cancelAnimationFrame(rafId);
-    loop(lastFrame);
-  }
-
-  function resize() {
-    if (!canvas) return;
-    var rect = canvas.parentElement ? canvas.parentElement.getBoundingClientRect() : canvas.getBoundingClientRect();
-    var w = Math.max(320, Math.floor(rect.width || window.innerWidth));
-    var h = Math.max(360, Math.floor(rect.height || (window.innerHeight - 130)));
-
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.floor(w * dpr);
-    canvas.height = Math.floor(h * dpr);
-    canvas.style.width = w + "px";
-    canvas.style.height = h + "px";
-
-    /* Calcula escala isométrica para caber todo o parque confortavelmente */
-    var scaleByW = (w * 0.88) / ((GRID_W + GRID_H) * 0.5);
-    var scaleByH = (h * 0.78) / ((GRID_W + GRID_H) * 0.25);
-    tileW = Math.max(42, Math.min(92, Math.min(scaleByW, scaleByH)));
-    tileH = tileW * 0.5;
-
-    originX = w * 0.5 + ((GRID_H - GRID_W) * tileW) * 0.22;
-    originY = (h - ((GRID_W + GRID_H) * tileH * 0.5)) * 0.5 + 18;
-  }
-
-  function isoToScreen(gx, gy, gz) {
-    var z = gz || 0;
-    return {
-      x: originX + (gx - gy) * (tileW * 0.5),
-      y: originY + (gx + gy) * (tileH * 0.5) - z * (tileH * 0.85)
-    };
-  }
-
-  function screenToIso(sx, sy) {
-    var dx = sx - originX;
-    var dy = sy - originY;
-    var gx = (dx / (tileW * 0.5) + dy / (tileH * 0.5)) * 0.5;
-    var gy = (dy / (tileH * 0.5) - dx / (tileW * 0.5)) * 0.5;
-    return { x: gx, y: gy };
-  }
-
-  function getMaxUnlockedEncounter() {
-    var st = window.SimLab.State.get();
-    var arr = st.unlockedEncounters || [1];
-    return Math.max.apply(null, arr);
-  }
-
-  function isBuildingAccessible(b) {
-    return b.available && getMaxUnlockedEncounter() >= b.minEncounter;
-  }
-
-  function getBuildingAlertStatus(b) {
-    var st = window.SimLab.State.get();
-    var p = st.progress;
-    var enc = st.currentEncounter;
-
-    if (!b.available) return "future";
-    if (!isBuildingAccessible(b)) return "locked";
-
-    if (b.id === "portaria") {
-      if (!p.epiReady) return "alert";
-      if (enc >= 2 && !p.wasteCompleted) return "alert";
-      return "ok";
-    }
-    if (b.id === "galpao") {
-      if (!p.diagCompleted) return "alert";
-      if (enc >= 2 && !p.nr12Fixed) return "alert";
-      if (enc >= 3 && (!p.fiveSCompleted || !p.ergoFixed)) return "alert";
-      return "ok";
-    }
-    if (b.id === "almoxarifado") {
-      if (enc >= 3 && !p.layoutFixed) return "alert";
-      return p.layoutFixed ? "ok" : "idle";
-    }
-    if (b.id === "kaizen") {
-      if (enc >= 4 && (!p.paretoSolved || !p.kaizenSolved)) return "alert";
-      return p.kaizenSolved ? "ok" : "idle";
-    }
-    return "idle";
-  }
-
-  function getBuildingDoorPos(b) {
-    return {
-      x: b.gx + b.w * 0.5,
-      y: b.gy + b.d + 0.55
-    };
-  }
-
-  function hitTestBuilding(sx, sy) {
-    var buildings = window.SimLab.DATA.buildings.slice().sort(function (a, b) {
-      return (b.gx + b.gy + b.w + b.d) - (a.gx + a.gy + a.w + a.d);
+  function setupListeners() {
+    window.addEventListener("keydown", (e) => {
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+      keys[e.key.toLowerCase()] = true;
     });
 
-    for (var i = 0; i < buildings.length; i++) {
-      var b = buildings[i];
-      var topPt = isoToScreen(b.gx, b.gy, b.h);
-      var rightPt = isoToScreen(b.gx + b.w, b.gy, b.h);
-      var frontTop = isoToScreen(b.gx + b.w, b.gy + b.d, b.h);
-      var leftPt = isoToScreen(b.gx, b.gy + b.d, b.h);
-      var baseRight = isoToScreen(b.gx + b.w, b.gy, 0);
-      var baseFront = isoToScreen(b.gx + b.w, b.gy + b.d, 0);
-      var baseLeft = isoToScreen(b.gx, b.gy + b.d, 0);
-
-      var poly = [topPt, rightPt, baseRight, baseFront, baseLeft, leftPt];
-      if (pointInPolygon(sx, sy, poly)) {
-        return b;
-      }
-      /* Também checa sobre a plaquinha flutuante do teto */
-      var labelPt = isoToScreen(b.gx + b.w * 0.5, b.gy + b.d * 0.5, b.h + 0.8);
-      if (Math.abs(sx - labelPt.x) < 62 && Math.abs(sy - labelPt.y) < 16) {
-        return b;
-      }
-    }
-    return null;
-  }
-
-  function pointInPolygon(x, y, poly) {
-    var inside = false;
-    for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-      var xi = poly[i].x, yi = poly[i].y;
-      var xj = poly[j].x, yj = poly[j].y;
-      var intersect = ((yi > y) !== (yj > y)) &&
-        (x < (xj - xi) * (y - yi) / ((yj - yi) || 0.0001) + xi);
-      if (intersect) inside = !inside;
-    }
-    return inside;
-  }
-
-  function getPointerPos(ev) {
-    var rect = canvas.getBoundingClientRect();
-    var clientX = ev.touches ? ev.touches[0].clientX : ev.clientX;
-    var clientY = ev.touches ? ev.touches[0].clientY : ev.clientY;
-    return {
-      x: clientX - rect.left,
-      y: clientY - rect.top
-    };
-  }
-
-  function walkToBuilding(buildingId, autoOpen) {
-    var b = window.SimLab.DATA.buildings.find(function (item) { return item.id === buildingId; });
-    if (!b) return;
-    targetPos = getBuildingDoorPos(b);
-    pendingBuildingId = autoOpen ? b.id : null;
-  }
-
-  function bindEvents() {
-    window.addEventListener("resize", resize);
-
-    canvas.addEventListener("mousemove", function (ev) {
-      var pt = getPointerPos(ev);
-      var hit = hitTestBuilding(pt.x, pt.y);
-      hoveredBuilding = hit;
-      canvas.style.cursor = hit ? "pointer" : "default";
+    window.addEventListener("keyup", (e) => {
+      keys[e.key.toLowerCase()] = false;
     });
 
-    canvas.addEventListener("mouseleave", function () {
-      hoveredBuilding = null;
-      canvas.style.cursor = "default";
-    });
+    canvas.addEventListener("click", (e) => {
+      const state = window.SimLab.State.get();
+      const rect = canvas.getBoundingClientRect();
+      const cx = e.clientX - rect.left;
+      const cy = e.clientY - rect.top;
 
-    canvas.addEventListener("click", function (ev) {
-      var pt = getPointerPos(ev);
-      var hit = hitTestBuilding(pt.x, pt.y);
-      if (hit) {
-        walkToBuilding(hit.id, true);
+      /* Modo Interior: clique nos pontos interativos (hotspots) sobre a imagem do setor */
+      if (state.activeSector) {
+        if (window.SimLab.Labs && window.SimLab.Labs.handleCanvasClick) {
+          window.SimLab.Labs.handleCanvasClick(state.activeSector, cx, cy, rect.width, rect.height);
+        }
         return;
       }
-      var iso = screenToIso(pt.x, pt.y);
-      if (iso.x >= 0.4 && iso.x <= GRID_W - 0.4 && iso.y >= 0.4 && iso.y <= GRID_H - 0.4) {
-        targetPos = { x: iso.x, y: iso.y };
-        pendingBuildingId = null;
-      }
-    });
 
-    window.addEventListener("keydown", function (ev) {
-      var tag = (ev.target && ev.target.tagName) ? ev.target.tagName.toUpperCase() : "";
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-      if (hooks.isModalOpen && hooks.isModalOpen()) return;
-
-      var k = ev.key.toLowerCase();
-      if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].indexOf(k) !== -1) {
-        keysPressed[k] = true;
-        targetPos = null;
-        pendingBuildingId = null;
-      }
-      if (k === "enter" || k === " ") {
-        var near = findNearestBuilding();
-        if (near && hooks.onEnterBuilding) {
-          ev.preventDefault();
-          hooks.onEnterBuilding(near);
-        }
-      }
-    });
-
-    window.addEventListener("keyup", function (ev) {
-      keysPressed[ev.key.toLowerCase()] = false;
+      /* Modo Pátio: clique para caminhar até o ponto */
+      const vp = getCoverRect(rect.width, rect.height, window.SimLab.State.getAssetImage("patio"));
+      const nx = Math.max(0.08, Math.min(0.92, (cx - vp.x) / vp.w));
+      const ny = Math.max(0.14, Math.min(0.90, (cy - vp.y) / vp.h));
+      state.player.targetX = nx;
+      state.player.targetY = ny;
     });
   }
 
-  function findNearestBuilding() {
-    var pos = window.SimLab.State.get().playerPos;
-    var best = null;
-    var bestDist = 2.0;
-    window.SimLab.DATA.buildings.forEach(function (b) {
-      var door = getBuildingDoorPos(b);
-      var d = Math.hypot(pos.x - door.x, pos.y - door.y);
-      if (d < bestDist) {
-        bestDist = d;
-        best = b;
-      }
-    });
-    return best;
+  function resizeCanvases() {
+    if (!canvas) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
   }
 
-  function updateMovement(dt) {
-    var st = window.SimLab.State.get();
-    var pos = st.playerPos;
-    var speed = 3.6;
-    var moved = false;
+  function getCoverRect(cw, ch, img, shiftLeftPx) {
+    const shift = shiftLeftPx || 0;
+    const availW = Math.max(320, cw - shift);
+    const iw = img && img.naturalWidth ? img.naturalWidth : 1600;
+    const ih = img && img.naturalHeight ? img.naturalHeight : 900;
+    const scale = Math.max(availW / iw, ch / ih);
+    const w = iw * scale;
+    const h = ih * scale;
+    const x = (availW - w) * 0.5;
+    const y = (ch - h) * 0.5;
+    return { x, y, w, h };
+  }
 
-    /* Controle via Teclado (direção isométrica intuitiva) */
-    var vx = 0;
-    var vy = 0;
-    if (keysPressed["w"] || keysPressed["arrowup"]) { vx -= 1; vy -= 1; }
-    if (keysPressed["s"] || keysPressed["arrowdown"]) { vx += 1; vy += 1; }
-    if (keysPressed["a"] || keysPressed["arrowleft"]) { vx -= 1; vy += 1; }
-    if (keysPressed["d"] || keysPressed["arrowright"]) { vx += 1; vy -= 1; }
+  function updateSimulation(dt) {
+    const state = window.SimLab.State.get();
+    if (state.activeSector) {
+      updatePromptUI(null);
+      return;
+    }
+
+    const p = state.player;
+    const speed = 0.22; // unidades normalizadas por segundo
+    let vx = 0;
+    let vy = 0;
+
+    if (keys["w"] || keys["arrowup"]) vy -= 1;
+    if (keys["s"] || keys["arrowdown"]) vy += 1;
+    if (keys["a"] || keys["arrowleft"]) vx -= 1;
+    if (keys["d"] || keys["arrowright"]) vx += 1;
 
     if (vx !== 0 || vy !== 0) {
-      var len = Math.hypot(vx, vy);
-      pos.x = clamp(pos.x + (vx / len) * speed * dt, 0.5, GRID_W - 0.5);
-      pos.y = clamp(pos.y + (vy / len) * speed * dt, 0.5, GRID_H - 0.5);
-      moved = true;
-    } else if (targetPos) {
-      var dx = targetPos.x - pos.x;
-      var dy = targetPos.y - pos.y;
-      var dist = Math.hypot(dx, dy);
-      if (dist < 0.14) {
-        pos.x = targetPos.x;
-        pos.y = targetPos.y;
-        targetPos = null;
-        window.SimLab.State.save();
-        if (pendingBuildingId) {
-          var bObj = window.SimLab.DATA.buildings.find(function (b) { return b.id === pendingBuildingId; });
-          pendingBuildingId = null;
-          if (bObj && hooks.onEnterBuilding) {
-            hooks.onEnterBuilding(bObj);
-          }
-        }
-      } else {
-        var step = Math.min(dist, speed * dt);
-        pos.x += (dx / dist) * step;
-        pos.y += (dy / dist) * step;
-        moved = true;
-      }
-    }
-
-    if (moved) {
-      walkPhase += dt * 14;
+      const len = Math.hypot(vx, vy);
+      vx /= len;
+      vy /= len;
+      p.x = Math.max(0.08, Math.min(0.92, p.x + vx * speed * dt));
+      p.y = Math.max(0.14, Math.min(0.90, p.y + vy * speed * dt));
+      p.targetX = p.x;
+      p.targetY = p.y;
+      p.angle = Math.atan2(vy, vx);
+      p.walkCycle += dt * 10;
     } else {
-      walkPhase = 0;
-    }
-  }
-
-  function clamp(v, min, max) {
-    return Math.max(min, Math.min(max, v));
-  }
-
-  function loop(now) {
-    var dt = Math.min(0.05, (now - lastFrame) / 1000);
-    lastFrame = now;
-    animTime += dt;
-
-    updateMovement(dt);
-    render();
-    rafId = requestAnimationFrame(loop);
-  }
-
-  function render() {
-    if (!ctx || !canvas) return;
-    var w = canvas.width / dpr;
-    var h = canvas.height / dpr;
-
-    ctx.save();
-    ctx.scale(dpr, dpr);
-
-    /* Fundo Céu / Pátio limpo */
-    var bgGrad = ctx.createLinearGradient(0, 0, 0, h);
-    bgGrad.addColorStop(0, "#e2ecf8");
-    bgGrad.addColorStop(1, "#cbd5e1");
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, w, h);
-
-    drawCampusBase();
-    drawRoads();
-    drawTreesAndProps();
-
-    /* Camada do Diagrama Espaguete (abaixo do avatar/etiquetas para boa leitura) */
-    var st = window.SimLab.State.get();
-    if (st.overlays && st.overlays.spaghetti) {
-      drawSpaghettiOverlay(st.progress.layoutFixed);
-    }
-
-    /* Renderiza prédios + avatar ordenados por profundidade (Painter's Algorithm) */
-    var renderList = [];
-    window.SimLab.DATA.buildings.forEach(function (b) {
-      renderList.push({
-        type: "building",
-        depth: b.gx + b.w * 0.5 + b.gy + b.d * 0.5,
-        data: b
-      });
-    });
-    renderList.push({
-      type: "player",
-      depth: st.playerPos.x + st.playerPos.y + 0.15,
-      data: st.playerPos
-    });
-
-    renderList.sort(function (a, b) { return a.depth - b.depth; });
-
-    renderList.forEach(function (item) {
-      if (item.type === "building") {
-        drawBuilding(item.data);
+      const dx = p.targetX - p.x;
+      const dy = p.targetY - p.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 0.005) {
+        const step = Math.min(dist, speed * dt);
+        p.x += (dx / dist) * step;
+        p.y += (dy / dist) * step;
+        p.angle = Math.atan2(dy, dx);
+        p.walkCycle += dt * 10;
       } else {
-        drawPlayer(item.data);
+        p.walkCycle = 0;
+      }
+    }
+
+    /* Atualiza Empilhadeira AGV */
+    const wp = forklift.waypoints[forklift.wpIdx];
+    const fdx = wp.x - forklift.x;
+    const fdy = wp.y - forklift.y;
+    const fdist = Math.hypot(fdx, fdy);
+    if (fdist < 0.015) {
+      forklift.wpIdx = (forklift.wpIdx + 1) % forklift.waypoints.length;
+    } else {
+      const fspeed = 0.075;
+      forklift.x += (fdx / fdist) * fspeed * dt;
+      forklift.y += (fdy / fdist) * fspeed * dt;
+      forklift.angle = Math.atan2(fdy, fdx);
+    }
+
+    /* Detecta proximidade com os marcadores luminosos (Coronas GTA) */
+    const sectors = window.SimLab.DATA.sectors;
+    let found = null;
+    let minDist = 0.085;
+    Object.values(sectors).forEach((sec) => {
+      const d = Math.hypot(p.x - sec.x, p.y - sec.y);
+      if (d < minDist) {
+        minDist = d;
+        found = sec;
       }
     });
 
-    /* Etiquetas e alertas por cima de tudo */
-    window.SimLab.DATA.buildings.forEach(function (b) {
-      drawBuildingLabelAndAlert(b);
-    });
+    nearestSectorId = found ? found.id : null;
+    updatePromptUI(found);
+  }
 
-    /* Alvo de clique no chão */
-    if (targetPos) {
-      var tp = isoToScreen(targetPos.x, targetPos.y, 0.02);
+  function updatePromptUI(sectorObj) {
+    const promptEl = document.getElementById("actionPrompt");
+    const textEl = document.getElementById("actionPromptText");
+    if (!promptEl || !textEl) return;
+
+    if (sectorObj) {
+      promptEl.classList.remove("hidden");
+      textEl.textContent = sectorObj.prompt;
+    } else {
+      promptEl.classList.add("hidden");
+    }
+  }
+
+  function drawYardFallback(cw, ch) {
+    ctx.fillStyle = "#161b22";
+    ctx.fillRect(0, 0, cw, ch);
+
+    /* Grade industrial de concreto */
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.08)";
+    ctx.lineWidth = 1;
+    for (let x = 0; x < cw; x += 64) {
       ctx.beginPath();
-      ctx.ellipse(tp.x, tp.y, 10 + Math.sin(animTime * 8) * 3, 5 + Math.sin(animTime * 8) * 1.5, 0, 0, Math.PI * 2);
-      ctx.strokeStyle = "rgba(37, 99, 235, 0.75)";
-      ctx.lineWidth = 2;
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, ch);
+      ctx.stroke();
+    }
+    for (let y = 0; y < ch; y += 64) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(cw, y);
       ctx.stroke();
     }
 
-    /* Tooltip do prédio sob o mouse */
-    if (hoveredBuilding) {
-      drawHoverCard(hoveredBuilding, w);
-    }
-
-    /* Legenda do Espaguete quando ativo */
-    if (st.overlays && st.overlays.spaghetti) {
-      drawSpaghettiLegend(st.progress.layoutFixed, w, h);
-    }
-
-    ctx.restore();
+    /* Faixas de segurança amarelas */
+    ctx.strokeStyle = "rgba(245, 158, 11, 0.35)";
+    ctx.setLineDash([16, 12]);
+    ctx.lineWidth = 3;
+    ctx.strokeRect(cw * 0.16, ch * 0.26, cw * 0.68, ch * 0.56);
+    ctx.setLineDash([]);
   }
 
-  function drawIsoQuad(x1, y1, x2, y2, z, fill, stroke) {
-    var p1 = isoToScreen(x1, y1, z);
-    var p2 = isoToScreen(x2, y1, z);
-    var p3 = isoToScreen(x2, y2, z);
-    var p4 = isoToScreen(x1, y2, z);
-    ctx.beginPath();
-    ctx.moveTo(p1.x, p1.y);
-    ctx.lineTo(p2.x, p2.y);
-    ctx.lineTo(p3.x, p3.y);
-    ctx.lineTo(p4.x, p4.y);
-    ctx.closePath();
-    if (fill) {
-      ctx.fillStyle = fill;
-      ctx.fill();
+  function drawExteriorYard(cw, ch, timeSec) {
+    const state = window.SimLab.State.get();
+    const img = window.SimLab.State.getAssetImage("patio");
+    const vp = getCoverRect(cw, ch, img);
+
+    if (img) {
+      ctx.drawImage(img, vp.x, vp.y, vp.w, vp.h);
+      /* Vinheta tática leve para contraste com HUD */
+      const grad = ctx.createRadialGradient(cw * 0.5, ch * 0.5, ch * 0.25, cw * 0.5, ch * 0.5, cw * 0.72);
+      grad.addColorStop(0, "rgba(0,0,0,0.02)");
+      grad.addColorStop(1, "rgba(5,8,13,0.42)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, cw, ch);
+    } else {
+      drawYardFallback(cw, ch);
     }
-    if (stroke) {
-      ctx.strokeStyle = stroke;
+
+    const toScreen = (nx, ny) => ({
+      x: vp.x + nx * vp.w,
+      y: vp.y + ny * vp.h
+    });
+
+    /* Rota GPS tática no piso até o objetivo do encontro ativo */
+    const enc = window.SimLab.DATA.encounters[state.activeEncounterIdx];
+    const targetSec = enc ? window.SimLab.DATA.sectors[enc.targetSector] : null;
+    const pPos = toScreen(state.player.x, state.player.y);
+
+    if (targetSec) {
+      const tPos = toScreen(targetSec.x, targetSec.y);
+      ctx.save();
+      ctx.strokeStyle = "rgba(34, 211, 238, 0.55)";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([10, 10]);
+      ctx.lineDashOffset = -timeSec * 36;
+      ctx.beginPath();
+      ctx.moveTo(pPos.x, pPos.y);
+      ctx.lineTo(tPos.x, tPos.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    /* Marcadores Luminosos (Coronas GTA) nos 4 Setores */
+    Object.values(window.SimLab.DATA.sectors).forEach((sec) => {
+      const pos = toScreen(sec.x, sec.y);
+      const isTarget = targetSec && targetSec.id === sec.id;
+      const isNear = nearestSectorId === sec.id;
+      const pulse = 0.5 + 0.5 * Math.sin(timeSec * 4);
+      const rx = (isTarget ? 34 : 26) + pulse * 5;
+      const ry = rx * 0.52;
+
+      /* Feixe vertical sutil */
+      const beamGrad = ctx.createLinearGradient(pos.x, pos.y - 75, pos.x, pos.y);
+      beamGrad.addColorStop(0, "rgba(34, 211, 238, 0)");
+      beamGrad.addColorStop(1, isTarget ? "rgba(34, 211, 238, 0.26)" : "rgba(245, 158, 11, 0.16)");
+      ctx.fillStyle = beamGrad;
+      ctx.fillRect(pos.x - rx * 0.7, pos.y - 75, rx * 1.4, 75);
+
+      /* Anel externo no chão */
+      ctx.save();
+      ctx.strokeStyle = isTarget ? "#22d3ee" : sec.color;
+      ctx.lineWidth = isNear ? 3.5 : 2.2;
+      ctx.beginPath();
+      ctx.ellipse(pos.x, pos.y, rx, ry, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      /* Anel interno */
+      ctx.fillStyle = isTarget ? "rgba(34, 211, 238, 0.22)" : "rgba(15, 23, 42, 0.45)";
+      ctx.beginPath();
+      ctx.ellipse(pos.x, pos.y, rx * 0.65, ry * 0.65, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      /* Placa tática flutuante do setor */
+      const label = isNear ? `[E] ${sec.name}` : sec.name;
+      ctx.font = "700 11px Segoe UI, sans-serif";
+      const tw = ctx.measureText(label).width + 16;
+      const bx = pos.x - tw / 2;
+      const by = pos.y - 44;
+
+      ctx.fillStyle = isNear ? "rgba(8, 145, 178, 0.94)" : "rgba(11, 15, 22, 0.86)";
+      ctx.strokeStyle = isTarget ? "#22d3ee" : "rgba(148, 163, 184, 0.45)";
       ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, tw, 22, 3);
+      ctx.fill();
       ctx.stroke();
-    }
-  }
 
-  function drawCampusBase() {
-    /* Espessura da plataforma (efeito maquete 3D) */
-    var bl = isoToScreen(0, GRID_H, 0);
-    var br = isoToScreen(GRID_W, GRID_H, 0);
-    var tr = isoToScreen(GRID_W, 0, 0);
-    var depthPx = 18;
-
-    ctx.beginPath();
-    ctx.moveTo(bl.x, bl.y);
-    ctx.lineTo(br.x, br.y);
-    ctx.lineTo(br.x, br.y + depthPx);
-    ctx.lineTo(bl.x, bl.y + depthPx);
-    ctx.closePath();
-    ctx.fillStyle = "#64748b";
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.moveTo(br.x, br.y);
-    ctx.lineTo(tr.x, tr.y);
-    ctx.lineTo(tr.x, tr.y + depthPx);
-    ctx.lineTo(br.x, br.y + depthPx);
-    ctx.closePath();
-    ctx.fillStyle = "#475569";
-    ctx.fill();
-
-    /* Gramado perimetral */
-    drawIsoQuad(0, 0, GRID_W, GRID_H, 0, "#bbf7d0", "#86efac");
-    /* Pátio industrial de concreto */
-    drawIsoQuad(0.55, 0.55, GRID_W - 0.55, GRID_H - 0.55, 0.01, "#e2e8f0", "#cbd5e1");
-
-    /* Grade sutil do pátio */
-    ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
-    ctx.lineWidth = 1;
-    for (var x = 1; x < GRID_W; x++) {
-      var s1 = isoToScreen(x, 0.6, 0.01);
-      var s2 = isoToScreen(x, GRID_H - 0.6, 0.01);
-      ctx.beginPath(); ctx.moveTo(s1.x, s1.y); ctx.lineTo(s2.x, s2.y); ctx.stroke();
-    }
-    for (var y = 1; y < GRID_H; y++) {
-      var r1 = isoToScreen(0.6, y, 0.01);
-      var r2 = isoToScreen(GRID_W - 0.6, y, 0.01);
-      ctx.beginPath(); ctx.moveTo(r1.x, r1.y); ctx.lineTo(r2.x, r2.y); ctx.stroke();
-    }
-  }
-
-  function drawRoads() {
-    /* Avenida principal horizontal */
-    drawIsoQuad(0.6, 5.2, GRID_W - 0.6, 6.1, 0.02, "#64748b");
-    /* Via vertical esquerda (Portaria <-> Almoxarifado) */
-    drawIsoQuad(4.0, 1.4, 4.7, 9.2, 0.02, "#64748b");
-    /* Via vertical direita (Galpão <-> Manutenção/Lab 4.0) */
-    drawIsoQuad(8.2, 2.2, 8.75, 6.2, 0.02, "#64748b");
-
-    /* Faixa tracejada amarela central */
-    ctx.save();
-    ctx.setLineDash([7, 7]);
-    ctx.strokeStyle = "#fde047";
-    ctx.lineWidth = 1.6;
-    var a1 = isoToScreen(0.8, 5.65, 0.03);
-    var a2 = isoToScreen(GRID_W - 0.8, 5.65, 0.03);
-    ctx.beginPath(); ctx.moveTo(a1.x, a1.y); ctx.lineTo(a2.x, a2.y); ctx.stroke();
-
-    var v1 = isoToScreen(4.35, 1.6, 0.03);
-    var v2 = isoToScreen(4.35, 9.0, 0.03);
-    ctx.beginPath(); ctx.moveTo(v1.x, v1.y); ctx.lineTo(v2.x, v2.y); ctx.stroke();
-    ctx.restore();
-
-    /* Faixa de pedestre na entrada */
-    for (var i = 0; i < 4; i++) {
-      drawIsoQuad(4.08 + i * 0.15, 8.5, 4.16 + i * 0.15, 8.95, 0.03, "#f8fafc");
-    }
-
-    /* Faixa verde 5S ao redor do Galpão quando 5S estiver concluído */
-    if (window.SimLab.State.get().progress.fiveSCompleted) {
-      drawIsoQuad(4.75, 2.95, 8.55, 5.95, 0.025, null, "#10b981");
-    }
-  }
-
-  function drawTreesAndProps() {
-    var trees = [
-      { x: 0.9, y: 1.0 }, { x: 1.3, y: 8.8 }, { x: 11.1, y: 1.1 },
-      { x: 11.2, y: 8.8 }, { x: 0.9, y: 4.7 }, { x: 11.1, y: 5.0 }
-    ];
-    trees.forEach(function (t) {
-      var p = isoToScreen(t.x, t.y, 0.05);
-      ctx.fillStyle = "rgba(15,23,42,0.16)";
-      ctx.beginPath(); ctx.ellipse(p.x, p.y + 2, 10, 5, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#78350f";
-      ctx.fillRect(p.x - 2.5, p.y - 10, 5, 11);
-      ctx.fillStyle = "#16a34a";
-      ctx.beginPath(); ctx.arc(p.x, p.y - 15, 11, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#22c55e";
-      ctx.beginPath(); ctx.arc(p.x - 3, p.y - 18, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#f8fafc";
+      ctx.textAlign = "center";
+      ctx.fillText(label, pos.x, by + 15);
+      ctx.restore();
     });
 
-    /* Letreiro na entrada do Parque */
-    var gate = isoToScreen(5.6, 9.25, 0.05);
-    ctx.save();
-    ctx.fillStyle = "#0f172a";
-    ctx.font = "700 11px Inter, system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("NORTEMETAIS • PARQUE INDUSTRIAL", gate.x, gate.y + 4);
-    ctx.restore();
-  }
+    /* Desenha Empilhadeira AGV */
+    drawForklift(toScreen(forklift.x, forklift.y), forklift.angle, timeSec);
 
-  function drawBuilding(b) {
-    var accessible = isBuildingAccessible(b);
-    var isHovered = hoveredBuilding && hoveredBuilding.id === b.id;
-    var x1 = b.gx, y1 = b.gy, x2 = b.gx + b.w, y2 = b.gy + b.d, h = b.h;
-
-    ctx.save();
-    if (!accessible) {
-      ctx.globalAlpha = 0.62;
-    }
-
-    /* Sombra projetada */
-    drawIsoQuad(x1 + 0.18, y1 + 0.18, x2 + 0.25, y2 + 0.25, 0.015, "rgba(15, 23, 42, 0.15)");
-
-    var pTopN = isoToScreen(x1, y1, h);
-    var pTopE = isoToScreen(x2, y1, h);
-    var pTopS = isoToScreen(x2, y2, h);
-    var pTopW = isoToScreen(x1, y2, h);
-
-    var pBotE = isoToScreen(x2, y1, 0);
-    var pBotS = isoToScreen(x2, y2, 0);
-    var pBotW = isoToScreen(x1, y2, 0);
-
-    /* Parede Esquerda (Frontal Oeste) */
-    ctx.beginPath();
-    ctx.moveTo(pTopW.x, pTopW.y);
-    ctx.lineTo(pTopS.x, pTopS.y);
-    ctx.lineTo(pBotS.x, pBotS.y);
-    ctx.lineTo(pBotW.x, pBotW.y);
-    ctx.closePath();
-    ctx.fillStyle = b.wallLeft;
-    ctx.fill();
-    ctx.strokeStyle = "rgba(15, 23, 42, 0.18)";
-    ctx.lineWidth = 1;
-    ctx.stroke();
-
-    /* Parede Direita (Frontal Leste) */
-    ctx.beginPath();
-    ctx.moveTo(pTopS.x, pTopS.y);
-    ctx.lineTo(pTopE.x, pTopE.y);
-    ctx.lineTo(pBotE.x, pBotE.y);
-    ctx.lineTo(pBotS.x, pBotS.y);
-    ctx.closePath();
-    ctx.fillStyle = b.wallRight;
-    ctx.fill();
-    ctx.stroke();
-
-    /* Porta industrial na parede esquerda */
-    var d1 = isoToScreen(x1 + b.w * 0.36, y2, 0.02);
-    var d2 = isoToScreen(x1 + b.w * 0.64, y2, 0.02);
-    var d3 = isoToScreen(x1 + b.w * 0.64, y2, Math.min(0.85, h * 0.55));
-    var d4 = isoToScreen(x1 + b.w * 0.36, y2, Math.min(0.85, h * 0.55));
-    ctx.beginPath();
-    ctx.moveTo(d1.x, d1.y); ctx.lineTo(d2.x, d2.y); ctx.lineTo(d3.x, d3.y); ctx.lineTo(d4.x, d4.y);
-    ctx.closePath();
-    ctx.fillStyle = accessible ? "#334155" : "#94a3b8";
-    ctx.fill();
-
-    /* Janelas na parede direita */
-    for (var wIdx = 0; wIdx < 2; wIdx++) {
-      var wy = y1 + b.d * (0.22 + wIdx * 0.42);
-      var j1 = isoToScreen(x2, wy, h * 0.42);
-      var j2 = isoToScreen(x2, wy + b.d * 0.25, h * 0.42);
-      var j3 = isoToScreen(x2, wy + b.d * 0.25, h * 0.72);
-      var j4 = isoToScreen(x2, wy, h * 0.72);
+    /* Desenha Destino do Clique (Waypoint) */
+    const dDest = Math.hypot(state.player.targetX - state.player.x, state.player.targetY - state.player.y);
+    if (dDest > 0.015) {
+      const destPos = toScreen(state.player.targetX, state.player.targetY);
+      ctx.strokeStyle = "rgba(34, 211, 238, 0.7)";
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(j1.x, j1.y); ctx.lineTo(j2.x, j2.y); ctx.lineTo(j3.x, j3.y); ctx.lineTo(j4.x, j4.y);
-      ctx.closePath();
-      ctx.fillStyle = "#38bdf8";
-      ctx.fill();
+      ctx.ellipse(destPos.x, destPos.y, 12, 6, 0, 0, Math.PI * 2);
+      ctx.stroke();
     }
 
-    /* Telhado */
+    /* Desenha Operador Adulto 2.5D */
+    drawOperator(pPos.x, pPos.y, state, timeSec);
+  }
+
+  function drawForklift(pos, angle, timeSec) {
+    ctx.save();
+    ctx.translate(pos.x, pos.y);
+    ctx.rotate(angle);
+
+    /* Sombra */
+    ctx.fillStyle = "rgba(0,0,0,0.45)";
+    ctx.fillRect(-22, -11, 44, 24);
+
+    /* Garfos frontais */
+    ctx.fillStyle = "#64748b";
+    ctx.fillRect(16, -8, 14, 3);
+    ctx.fillRect(16, 5, 14, 3);
+
+    /* Chassi industrial amarelo */
+    ctx.fillStyle = "#eab308";
+    ctx.strokeStyle = "#1e293b";
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(pTopN.x, pTopN.y);
-    ctx.lineTo(pTopE.x, pTopE.y);
-    ctx.lineTo(pTopS.x, pTopS.y);
-    ctx.lineTo(pTopW.x, pTopW.y);
-    ctx.closePath();
-    ctx.fillStyle = b.roofColor;
+    ctx.roundRect(-18, -11, 34, 22, 3);
     ctx.fill();
-    ctx.strokeStyle = isHovered ? "#facc15" : "rgba(255,255,255,0.45)";
-    ctx.lineWidth = isHovered ? 3 : 1.5;
     ctx.stroke();
 
-    /* Claraboias / detalhe no teto do Galpão */
-    if (b.id === "galpao") {
-      drawIsoQuad(x1 + 0.45, y1 + 0.45, x2 - 0.45, y1 + 0.95, h + 0.03, "rgba(255,255,255,0.28)");
-      drawIsoQuad(x1 + 0.45, y2 - 0.95, x2 - 0.45, y2 - 0.45, h + 0.03, "rgba(255,255,255,0.28)");
-    }
+    /* Cabine / Gaiola */
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(-10, -8, 18, 16);
+
+    /* Giroflex âmbar pulsando */
+    const blink = 0.5 + 0.5 * Math.sin(timeSec * 12);
+    ctx.fillStyle = `rgba(245, 158, 11, ${0.4 + blink * 0.6})`;
+    ctx.beginPath();
+    ctx.arc(-4, 0, 5 + blink * 4, 0, Math.PI * 2);
+    ctx.fill();
 
     ctx.restore();
   }
 
-  function drawBuildingLabelAndAlert(b) {
-    var st = window.SimLab.State.get();
-    var accessible = isBuildingAccessible(b);
-    var status = getBuildingAlertStatus(b);
-    var isHovered = hoveredBuilding && hoveredBuilding.id === b.id;
-
-    var center = isoToScreen(b.gx + b.w * 0.5, b.gy + b.d * 0.5, b.h + 0.65);
-    var label = (accessible ? b.icon : "🔒") + " " + b.shortName;
+  function drawOperator(x, y, state, timeSec) {
+    const walkOffset = state.player.walkCycle > 0 ? Math.sin(state.player.walkCycle) * 3.5 : 0;
+    const epiCount = window.SimLab.State.getEpiCount();
 
     ctx.save();
-    ctx.font = "600 11.5px Inter, system-ui, sans-serif";
-    var tw = ctx.measureText(label).width;
-    var padX = 10;
-    var boxW = tw + padX * 2;
-    var boxH = 24;
-    var bx = center.x - boxW * 0.5;
-    var by = center.y - boxH * 0.5 + (isHovered ? -4 : 0);
+    ctx.translate(x, y);
 
-    roundRect(ctx, bx, by, boxW, boxH, 12);
-    ctx.fillStyle = isHovered ? "#0f172a" : (accessible ? "rgba(255,255,255,0.94)" : "rgba(241,245,249,0.88)");
+    /* Sombra projetada no chão */
+    ctx.fillStyle = "rgba(0, 0, 0, 0.52)";
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 14, 8, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = isHovered ? "#facc15" : "rgba(15,23,42,0.16)";
-    ctx.lineWidth = isHovered ? 2 : 1;
+
+    /* Botas / Pernas em movimento */
+    ctx.fillStyle = state.equippedEpis.botina ? "#0f172a" : "#334155";
+    ctx.fillRect(-6, -6 + walkOffset, 5, 8);
+    ctx.fillRect(1, -6 - walkOffset, 5, 8);
+
+    /* Tronco (Uniforme Industrial) */
+    ctx.fillStyle = state.uniformColor || "#1e3a5f";
+    ctx.strokeStyle = "#090d14";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(-9, -22, 18, 17, 4);
+    ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = isHovered ? "#ffffff" : "#0f172a";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(label, center.x, by + boxH * 0.5 + 0.5);
-
-    /* Beacon de alerta ou concluído (se camada Alertas estiver ligada) */
-    if (st.overlays && st.overlays.alerts && accessible) {
-      var badgeX = bx + boxW - 2;
-      var badgeY = by - 2;
-      if (status === "alert") {
-        var pulse = 1 + Math.sin(animTime * 6) * 0.18;
-        ctx.beginPath();
-        ctx.arc(badgeX, badgeY, 9 * pulse, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(239, 68, 68, 0.28)";
-        ctx.fill();
-
-        ctx.beginPath();
-        ctx.arc(badgeX, badgeY, 7.5, 0, Math.PI * 2);
-        ctx.fillStyle = "#ef4444";
-        ctx.fill();
-        ctx.fillStyle = "#ffffff";
-        ctx.font = "800 10px Inter, sans-serif";
-        ctx.fillText("!", badgeX, badgeY + 0.5);
-      } else if (status === "ok") {
-        ctx.beginPath();
-        ctx.arc(badgeX, badgeY, 7.5, 0, Math.PI * 2);
-        ctx.fillStyle = "#10b981";
-        ctx.fill();
-        ctx.fillStyle = "#ffffff";
-        ctx.font = "800 9.5px Inter, sans-serif";
-        ctx.fillText("✓", badgeX, badgeY + 0.5);
-      }
+    /* Faixas refletivas de alta visibilidade quando EPIs estão ativos */
+    if (epiCount >= 3) {
+      ctx.fillStyle = "#a3e635";
+      ctx.fillRect(-8, -18, 16, 2.5);
+      ctx.fillRect(-8, -12, 16, 2.5);
     }
 
-    ctx.restore();
-  }
-
-  function drawPlayer(pos) {
-    var st = window.SimLab.State.get();
-    var av = st.avatar;
-    var hasEpi = st.progress.epiReady;
-    var bob = Math.abs(Math.sin(walkPhase)) * 4;
-    var p = isoToScreen(pos.x, pos.y, 0.04);
-
-    ctx.save();
-    /* Sombra no piso */
-    ctx.fillStyle = "rgba(15, 23, 42, 0.25)";
+    /* Luvas NR-6 */
+    ctx.fillStyle = state.equippedEpis.luvas ? "#f59e0b" : "#d6a584";
     ctx.beginPath();
-    ctx.ellipse(p.x, p.y + 1, 11, 5.5, 0, 0, Math.PI * 2);
+    ctx.arc(-10, -11 - walkOffset * 0.6, 3, 0, Math.PI * 2);
+    ctx.arc(10, -11 + walkOffset * 0.6, 3, 0, Math.PI * 2);
     ctx.fill();
-
-    var py = p.y - bob;
-
-    /* Pernas */
-    ctx.fillStyle = "#334155";
-    ctx.fillRect(p.x - 5, py - 11, 4, 11);
-    ctx.fillRect(p.x + 1, py - 11, 4, 11);
-
-    /* Tronco / Uniforme */
-    roundRect(ctx, p.x - 8, py - 26, 16, 16, 5);
-    ctx.fillStyle = av.uniform || "#1d4ed8";
-    ctx.fill();
-
-    /* Colete refletivo se EPI pronto */
-    if (hasEpi) {
-      ctx.fillStyle = "#84cc16";
-      ctx.fillRect(p.x - 7, py - 25, 4, 14);
-      ctx.fillRect(p.x + 3, py - 25, 4, 14);
-    }
 
     /* Cabeça */
+    ctx.fillStyle = "#d6a584";
     ctx.beginPath();
-    ctx.arc(p.x, py - 33, 8, 0, Math.PI * 2);
-    ctx.fillStyle = av.skin || "#d99b6c";
+    ctx.arc(0, -28, 6.5, 0, Math.PI * 2);
     ctx.fill();
 
-    /* Capacete ou Cabelo */
-    if (hasEpi) {
-      ctx.beginPath();
-      ctx.arc(p.x, py - 35, 8.8, Math.PI, 0);
-      ctx.fillStyle = "#facc15";
-      ctx.fill();
-      ctx.fillRect(p.x - 10, py - 36, 20, 2.5);
-    } else {
-      ctx.beginPath();
-      ctx.arc(p.x, py - 35, 8.2, Math.PI * 1.05, -0.05);
-      ctx.fillStyle = av.hairColor || "#1e293b";
-      ctx.fill();
+    /* Óculos de segurança */
+    if (state.equippedEpis.oculos) {
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(-5, -30, 10, 2.5);
     }
 
-    /* Nome da Squad flutuando discretamente abaixo */
-    ctx.font = "700 10px Inter, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#0f172a";
-    ctx.fillText(st.user.name || "Aprendiz", p.x, p.y + 15);
-    ctx.restore();
-  }
+    /* Abafador auricular */
+    if (state.equippedEpis.auricular) {
+      ctx.fillStyle = "#ef4444";
+      ctx.fillRect(-8, -31, 2.5, 6);
+      ctx.fillRect(5.5, -31, 2.5, 6);
+    }
 
-  function drawSpaghettiOverlay(isOptimized) {
-    ctx.save();
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-
-    if (!isOptimized) {
-      /* Fluxo caótico (185m/turno) cruzando várias vezes */
-      var chaoticPaths = [
-        [[2.7, 4.3], [4.3, 4.5], [4.3, 5.6], [6.5, 5.6], [6.5, 4.4]],
-        [[6.5, 4.4], [4.3, 5.6], [3.1, 7.6], [4.3, 5.6], [2.7, 4.3]],
-        [[2.7, 4.3], [6.2, 7.2], [7.2, 5.6], [6.5, 4.4]],
-        [[6.5, 4.4], [8.3, 5.6], [4.3, 5.6], [2.7, 4.3]]
-      ];
-      ctx.strokeStyle = "rgba(239, 68, 68, 0.85)";
-      ctx.lineWidth = 3;
-      ctx.setLineDash([8, 6]);
-      ctx.lineDashOffset = -animTime * 28;
-
-      chaoticPaths.forEach(function (path) {
-        ctx.beginPath();
-        path.forEach(function (pt, idx) {
-          var s = isoToScreen(pt[0], pt[1], 0.12);
-          if (idx === 0) ctx.moveTo(s.x, s.y);
-          else ctx.lineTo(s.x, s.y);
-        });
-        ctx.stroke();
-      });
-    } else {
-      /* Fluxo Celular Otimizado (62m/turno, direto e limpo) */
-      var cleanPath = [[3.8, 3.3], [4.8, 3.3], [5.8, 4.4], [6.8, 6.4]];
-      ctx.strokeStyle = "#10b981";
-      ctx.lineWidth = 4.5;
-      ctx.setLineDash([12, 6]);
-      ctx.lineDashOffset = -animTime * 32;
-
+    /* Capacete NR-6 */
+    if (state.equippedEpis.capacete) {
+      ctx.fillStyle = state.helmetColor || "#f8fafc";
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      cleanPath.forEach(function (pt, idx) {
-        var s = isoToScreen(pt[0], pt[1], 0.14);
-        if (idx === 0) ctx.moveTo(s.x, s.y);
-        else ctx.lineTo(s.x, s.y);
-      });
+      ctx.arc(0, -30, 7.5, Math.PI, 0);
+      ctx.lineTo(8.5, -29);
+      ctx.lineTo(-8.5, -29);
+      ctx.closePath();
+      ctx.fill();
       ctx.stroke();
     }
-    ctx.restore();
-  }
 
-  function drawSpaghettiLegend(isOptimized, w, h) {
-    ctx.save();
-    var bw = 270;
-    var bh = 48;
-    var x = 14;
-    var y = h - bh - 14;
-    roundRect(ctx, x, y, bw, bh, 10);
-    ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+    /* Tag discreta acima do operador */
+    const pulse = 0.5 + 0.5 * Math.sin(timeSec * 3);
+    ctx.fillStyle = `rgba(34, 211, 238, ${0.65 + pulse * 0.35})`;
+    ctx.beginPath();
+    ctx.moveTo(0, -41);
+    ctx.lineTo(-4, -46);
+    ctx.lineTo(4, -46);
+    ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = isOptimized ? "#34d399" : "#f87171";
-    ctx.font = "700 11.5px Inter, sans-serif";
-    ctx.fillText(
-      isOptimized ? "🟢 Diagrama Espaguete: OTIMIZADO" : "🔴 Diagrama Espaguete: CAÓTICO",
-      x + 12,
-      y + 19
-    );
-    ctx.fillStyle = "#e2e8f0";
-    ctx.font = "500 11px Inter, sans-serif";
-    ctx.fillText(
-      isOptimized ? "62 m/turno (-66% movimentação celular)" : "185 m/turno • Cruzamentos e atrasos no fluxo",
-      x + 12,
-      y + 36
-    );
+
     ctx.restore();
   }
 
-  function drawHoverCard(b, canvasW) {
-    var accessible = isBuildingAccessible(b);
-    var cardW = Math.min(310, canvasW - 28);
-    var cardH = 66;
-    var x = canvasW - cardW - 14;
-    var y = 14;
+  function drawInteriorSector(cw, ch, timeSec) {
+    const state = window.SimLab.State.get();
+    const sectorId = state.activeSector;
+    const img = window.SimLab.State.getAssetImage(sectorId);
+    const drawerShift = cw > 900 ? 395 : 0;
+    const vp = getCoverRect(cw, ch, img, drawerShift);
 
-    ctx.save();
-    roundRect(ctx, x, y, cardW, cardH, 12);
-    ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
-    ctx.fill();
-    ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
-    ctx.lineWidth = 1;
-    ctx.stroke();
+    ctx.fillStyle = "#090d14";
+    ctx.fillRect(0, 0, cw, ch);
 
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "700 13px Inter, sans-serif";
-    ctx.fillText(b.icon + " " + b.name, x + 12, y + 22);
+    if (img) {
+      ctx.drawImage(img, vp.x, vp.y, vp.w, vp.h);
+      ctx.fillStyle = "rgba(5, 8, 13, 0.18)";
+      ctx.fillRect(0, 0, cw, ch);
+    } else {
+      drawYardFallback(cw, ch);
+    }
 
-    ctx.fillStyle = "#cbd5e1";
-    ctx.font = "500 11px Inter, sans-serif";
-    var desc = b.desc.length > 48 ? b.desc.slice(0, 47) + "…" : b.desc;
-    ctx.fillText(desc, x + 12, y + 40);
+    /* Desenha pontos interativos (Hotspots) diretamente sobre o cenário do setor */
+    if (window.SimLab.Labs && window.SimLab.Labs.getHotspots) {
+      const hotspots = window.SimLab.Labs.getHotspots(sectorId);
+      hotspots.forEach((hs, index) => {
+        const hx = vp.x + hs.x * vp.w;
+        const hy = vp.y + hs.y * vp.h;
+        const pulse = 0.5 + 0.5 * Math.sin(timeSec * 5 + index);
+        const color = hs.done ? "#10b981" : "#22d3ee";
 
-    ctx.fillStyle = accessible ? "#38bdf8" : "#fbbf24";
-    ctx.font = "600 10.5px Inter, sans-serif";
-    ctx.fillText(
-      accessible
-        ? "Clique para caminhar até a entrada e abrir o laboratório →"
-        : (b.available ? "Bloqueado: libere o Encontro " + b.minEncounter + " na Prancheta" : "Previsto para as próximas entregas modulares"),
-      x + 12,
-      y + 56
-    );
-    ctx.restore();
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(hx, hy, 18 + pulse * 5, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = hs.done ? "rgba(6, 78, 59, 0.9)" : "rgba(11, 15, 22, 0.9)";
+        ctx.beginPath();
+        ctx.arc(hx, hy, 14, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "700 12px Consolas, monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(hs.done ? "✓" : String(index + 1), hx, hy);
+
+        /* Legenda tática abaixo do hotspot */
+        ctx.font = "700 11px Segoe UI, sans-serif";
+        const tw = ctx.measureText(hs.label).width + 14;
+        ctx.fillStyle = "rgba(10, 14, 20, 0.88)";
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(hx - tw / 2, hy + 22, tw, 20, 3);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#f1f5f9";
+        ctx.fillText(hs.label, hx, hy + 32);
+        ctx.restore();
+      });
+    }
   }
 
-  function roundRect(c, x, y, w, h, r) {
-    c.beginPath();
-    c.moveTo(x + r, y);
-    c.lineTo(x + w - r, y);
-    c.quadraticCurveTo(x + w, y, x + w, y + r);
-    c.lineTo(x + w, y + h - r);
-    c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-    c.lineTo(x + r, y + h);
-    c.quadraticCurveTo(x, y + h, x, y + h - r);
-    c.lineTo(x, y + r);
-    c.quadraticCurveTo(x, y, x + r, y);
-    c.closePath();
+  function drawRadarMinimap() {
+    if (!rctx || !radar) return;
+    const state = window.SimLab.State.get();
+    const rw = radar.width;
+    const rh = radar.height;
+
+    rctx.clearRect(0, 0, rw, rh);
+    rctx.fillStyle = "#0a0f17";
+    rctx.fillRect(0, 0, rw, rh);
+
+    /* Blocos estruturais dos galpões no radar */
+    rctx.fillStyle = "#1e293b";
+    rctx.fillRect(rw * 0.14, rh * 0.25, rw * 0.18, rh * 0.26);
+    rctx.fillRect(rw * 0.46, rh * 0.18, rw * 0.22, rh * 0.24);
+    rctx.fillRect(rw * 0.70, rh * 0.44, rw * 0.20, rh * 0.26);
+    rctx.fillRect(rw * 0.34, rh * 0.62, rw * 0.20, rh * 0.24);
+
+    /* Vias internas do pátio */
+    rctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+    rctx.lineWidth = 6;
+    rctx.strokeRect(rw * 0.24, rh * 0.42, rw * 0.54, rh * 0.32);
+
+    const enc = window.SimLab.DATA.encounters[state.activeEncounterIdx];
+    const targetSec = enc ? window.SimLab.DATA.sectors[enc.targetSector] : null;
+    const px = state.player.x * rw;
+    const py = state.player.y * rh;
+
+    /* Linha GPS brilhante no minimapa */
+    if (targetSec) {
+      const tx = targetSec.x * rw;
+      const ty = targetSec.y * rh;
+      rctx.strokeStyle = "#22d3ee";
+      rctx.lineWidth = 2.5;
+      rctx.beginPath();
+      rctx.moveTo(px, py);
+      rctx.lineTo(tx, py);
+      rctx.lineTo(tx, ty);
+      rctx.stroke();
+    }
+
+    /* Ícones dos Setores */
+    Object.values(window.SimLab.DATA.sectors).forEach((sec) => {
+      const sx = sec.x * rw;
+      const sy = sec.y * rh;
+      rctx.fillStyle = sec.color;
+      rctx.beginPath();
+      rctx.arc(sx, sy, 4, 0, Math.PI * 2);
+      rctx.fill();
+    });
+
+    /* Empilhadeira AGV no radar */
+    rctx.fillStyle = "#eab308";
+    rctx.fillRect(forklift.x * rw - 2.5, forklift.y * rh - 2.5, 5, 5);
+
+    /* Seta do Operador */
+    rctx.save();
+    rctx.translate(px, py);
+    rctx.rotate(state.player.angle);
+    rctx.fillStyle = "#ffffff";
+    rctx.beginPath();
+    rctx.moveTo(6, 0);
+    rctx.lineTo(-4, -4);
+    rctx.lineTo(-2, 0);
+    rctx.lineTo(-4, 4);
+    rctx.closePath();
+    rctx.fill();
+    rctx.restore();
   }
 
-  return {
-    init: init,
-    resize: resize,
-    walkToBuilding: walkToBuilding,
-    isBuildingAccessible: isBuildingAccessible
+  function loop(ts) {
+    const dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016);
+    lastTs = ts;
+    const timeSec = ts / 1000;
+
+    resizeCanvases();
+    updateSimulation(dt);
+
+    const cw = window.innerWidth;
+    const ch = window.innerHeight;
+    const state = window.SimLab.State.get();
+
+    if (state.activeSector) {
+      drawInteriorSector(cw, ch, timeSec);
+    } else {
+      drawExteriorYard(cw, ch, timeSec);
+    }
+
+    drawRadarMinimap();
+    requestAnimationFrame(loop);
+  }
+
+  function init() {
+    canvas = document.getElementById("simCanvas");
+    ctx = canvas.getContext("2d");
+    radar = document.getElementById("radarCanvas");
+    rctx = radar.getContext("2d");
+    setupListeners();
+    requestAnimationFrame(loop);
+  }
+
+  window.SimLab.ParkEngine = {
+    init,
+    getCoverRect,
+    getNearestSector: () => nearestSectorId
   };
 })();
